@@ -55,13 +55,9 @@ Moodglaze isn't code-signed yet, so Windows SmartScreen may warn you on first in
 
 ## Releasing a new version
 
-Push a version tag. GitHub Actions builds the installer, publishes the release, and every
-installed copy picks it up:
-
-```
-git tag v1.2.0
-git push origin v1.2.0
-```
+Change the number in `version.txt` (for example to `1.2.0`) and push it to `main`. GitHub
+Actions builds the installer, publishes the release, and every installed copy picks it up.
+You can also start a release by hand: **Actions → release → Run workflow**.
 
 ## Building locally
 

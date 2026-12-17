@@ -1,10 +1,12 @@
 # Publishes a new Moodglaze version that every installed copy picks up by itself.
-# To release: push a tag such as v1.2.0  (git tag v1.2.0 && git push origin v1.2.0)
+# To release: change the number in version.txt on main (or press "Run workflow" on GitHub).
 name: release
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: [version.txt]
+  workflow_dispatch:
 
 permissions:
   contents: write   # create the GitHub release and upload the installer to it
@@ -21,10 +23,18 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
-      - name: Version from tag
+      - name: Version from version.txt
         id: ver
         shell: bash
-        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+        run: |
+          v="$(tr -d '[:space:]' < version.txt)"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if gh release view "v$v" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "Release v$v already exists; bump version.txt to publish a new one." >&2
+            exit 1
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build
         run: dotnet publish src/Moodglaze/Moodglaze.csproj -c Release -r win-x64 --self-contained false -p:Version=${{ steps.ver.outputs.version }} -o publish
@@ -57,4 +67,5 @@ jobs:
           --token ${{ secrets.GITHUB_TOKEN }}
           --publish
           --releaseName "Moodglaze ${{ steps.ver.outputs.version }}"
-          --tag ${{ github.ref_name }}
+          --tag v${{ steps.ver.outputs.version }}
+          --targetCommitish ${{ github.sha }}
