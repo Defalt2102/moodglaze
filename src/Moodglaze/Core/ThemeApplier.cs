@@ -166,7 +166,7 @@ namespace Moodglaze.Core
             SetSysColors(1, new[] { COLOR_DESKTOP }, new[] { c.R | (c.G << 8) | (c.B << 16) });
         }
 
-        static string CurrentWallpaper()
+        public static string CurrentWallpaper()
         {
             var sb = new StringBuilder(520);
             SystemParametersInfo(SPI_GETDESKWALLPAPER, (uint)sb.Capacity, sb, 0);

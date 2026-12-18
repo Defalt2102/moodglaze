@@ -14,6 +14,9 @@ namespace Moodglaze.Core
 
         /// <summary>Whether Moodglaze's own paintings join this mood's rotation.</summary>
         public bool IncludePainted { get; set; } = true;
+
+        /// <summary>Whether the mood's painting moves, as a live scene behind the desktop icons.</summary>
+        public bool Live { get; set; } = true;
     }
 
     public sealed class AppSettings
@@ -26,6 +29,9 @@ namespace Moodglaze.Core
         public bool ChangeLightDark { get; set; } = true;
         public bool ChangeAccent { get; set; } = true;
         public bool TintTaskbar { get; set; } = true;
+
+        /// <summary>Live scenes hold still while the PC runs on its battery.</summary>
+        public bool PauseOnBattery { get; set; } = true;
 
         public bool FirstRunDone { get; set; }
         public ThemeSnapshot? Original { get; set; }

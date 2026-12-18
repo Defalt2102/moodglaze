@@ -11,7 +11,7 @@ const fps = Math.max(10, Math.min(60, +(query.get('fps') ?? 30)));
 const state = { paused: false, time: +(query.get('t') ?? 0), ready: false, frames: 0 };
 let resolveReady;
 window.moodglaze = {
-  pause(p) { state.paused = !!p; },
+  pause(p) { state.paused = !!p; if (!state.paused) state.wake?.(); },
   ready: new Promise(r => (resolveReady = r)),
   state,
 };
@@ -173,11 +173,15 @@ async function main() {
   resize();
 
   let last = performance.now(), lastDraw = 0;
+  // while paused, ask for no frames at all; pause(false) wakes the loop again
+  let sleeping = false;
+  state.wake = () => { if (sleeping) { sleeping = false; last = performance.now(); requestAnimationFrame(frame); } };
   function frame(now) {
+    if (state.paused) { sleeping = true; return; }
     requestAnimationFrame(frame);
     const dt = Math.min(.1, (now - last) / 1000);
     last = now;
-    if (state.paused || document.hidden) return;
+    if (document.hidden) return;
     state.time += dt;
     if (now - lastDraw < 1000 / fps - 4) return;
     lastDraw = now;

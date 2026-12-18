@@ -138,6 +138,8 @@ namespace Moodglaze.UI
                     : $"right now: {mood.Name} — {mood.Whisper}.";
             if (!_busy && mood != null && _engine.Painting)
                 NowText.Text += $" (painting a picture for it, in {PaintedArt.Medium(mood)}…)";
+            else if (!_busy && mood != null && _engine.PreparingLive)
+                NowText.Text += " (painting its live layers; a minute or so…)";
 
             RestoreButton.IsEnabled = _engine.Settings.Original != null;
             RefreshPile();
@@ -201,13 +203,21 @@ namespace Moodglaze.UI
             foreach (var p in pics) _pile.Add(new PictureVM(p, i++));
 
             string yours = pics.Count switch { 0 => "", 1 => "one of yours", _ => $"{pics.Count} of yours" };
-            PileCount.Text = painted ? (pics.Count == 0 ? "six paintings" : "six paintings, " + yours) : yours.Replace("of yours", "tucked in");
+            PileCount.Text = painted ? (pics.Count == 0 ? "its painting" : "its painting, " + yours) : yours.Replace("of yours", "tucked in");
             PileEmpty.Visibility = !painted && pics.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             PileEmpty.Text = "none yet, so the desktop rests in a plain wash of this mood's colour. drop some pictures here.";
-            NextButton.IsEnabled = _engine.Rotation(mood).Count > 1 && _engine.Settings.ChangeWallpaper;
+            bool live = _engine.LiveWanted(mood);
+            NextButton.IsEnabled = _engine.Rotation(mood).Count > 1 && _engine.Settings.ChangeWallpaper && !live;
 
             _loadingOptions = true;
             OptPainted.IsChecked = painted;
+            bool canLive = LiveDesktop.Available;
+            OptLive.IsChecked = canLive && _engine.Settings.PrefsFor(mood.Id).Live;
+            OptLive.IsEnabled = canLive && _engine.Settings.ChangeWallpaper;
+            if (!canLive) OptLive.Content = "let the painting move (needs Microsoft Edge WebView2)";
+            IntervalRow.IsEnabled = !live;
+            IntervalRow.Opacity = live ? .45 : 1;
+            IntervalRow.ToolTip = live ? "a live scene stays put; untick it to turn pictures over again" : null;
             int minutes = _engine.Settings.PrefsFor(mood.Id).IntervalMinutes;
             (minutes switch { 15 => Every15, 60 => Every60, 1440 => Every1440, 0 => Every0, _ => Every60 }).IsChecked = true;
             _loadingOptions = false;
@@ -223,6 +233,7 @@ namespace Moodglaze.UI
             OptTaskbar.IsChecked = s.TintTaskbar;
             OptTaskbar.IsEnabled = s.ChangeAccent;
             OptStartup.IsChecked = StartWithWindows.IsOn;
+            OptBattery.IsChecked = s.PauseOnBattery;
             _loadingOptions = false;
         }
 
@@ -310,6 +321,17 @@ namespace Moodglaze.UI
             await _engine.NextPictureAsync();
         }
 
+        async void Live_Click(object sender, RoutedEventArgs e)
+        {
+            var mood = _engine.Current;
+            if (_loadingOptions || mood == null) return;
+            _engine.Settings.PrefsFor(mood.Id).Live = OptLive.IsChecked == true;
+            _engine.Save();
+            RefreshPile();
+            await _engine.RefreshLiveAsync();
+            Refresh();
+        }
+
         void RemovePicture_Click(object sender, RoutedEventArgs e)
         {
             if (((FrameworkElement)sender).Tag is not PictureVM { IsPainted: false } p) return;
@@ -373,8 +395,20 @@ namespace Moodglaze.UI
             OptTaskbar.IsEnabled = s.ChangeAccent;
             _engine.Save();
             await _engine.ReapplyColoursAsync();
-            if (sender == OptWallpaper && s.ChangeWallpaper) await _engine.NextPictureAsync();
+            if (sender == OptWallpaper)
+            {
+                await _engine.RefreshLiveAsync();
+                if (s.ChangeWallpaper) await _engine.NextPictureAsync();
+            }
             RefreshPile();
+        }
+
+        void Battery_Click(object sender, RoutedEventArgs e)
+        {
+            if (_loadingOptions) return;
+            _engine.Settings.PauseOnBattery = OptBattery.IsChecked == true;
+            _engine.Save();
+            _engine.Live?.Recheck();
         }
 
         void Startup_Click(object sender, RoutedEventArgs e)

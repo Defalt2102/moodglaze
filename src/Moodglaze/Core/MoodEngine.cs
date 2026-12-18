@@ -29,6 +29,25 @@ namespace Moodglaze.Core
         /// <summary>True while the desktop waits for a painting to be finished.</summary>
         public bool Painting { get; private set; }
 
+        /// <summary>Plays live scenes behind the icons; set by the app.</summary>
+        public LiveDesktop? Live
+        {
+            get => _live;
+            set
+            {
+                _live = value;
+                if (value != null) value.Changed += () => Changed?.Invoke();
+            }
+        }
+        LiveDesktop? _live;
+
+        /// <summary>True while a live scene's layers are being painted.</summary>
+        public bool PreparingLive => Live?.Preparing == true;
+
+        /// <summary>Whether this mood should play as a live scene right now.</summary>
+        public bool LiveWanted(Mood m) =>
+            Live != null && Settings.ChangeWallpaper && Settings.PrefsFor(m.Id).Live && LiveDesktop.Available;
+
         public Mood? Current => Settings.Find(Settings.CurrentMoodId);
 
         public void Save() => SettingsStore.Save(Settings);
@@ -36,7 +55,9 @@ namespace Moodglaze.Core
         /// <summary>Resume the last mood's rotation after a restart, without re-touching colours.</summary>
         public void Resume()
         {
-            if (Current != null) Schedule();
+            if (Current is not Mood mood) return;
+            if (LiveWanted(mood)) _ = ShowLiveAsync(mood);
+            Schedule();
         }
 
         public async Task ApplyAsync(Mood mood)
@@ -50,7 +71,9 @@ namespace Moodglaze.Core
                 ThemeApplier.ApplyColours(mood, Settings);
             });
             // a picture that still has to be painted shouldn't hold the colours back
-            var picture = NextPictureAsync();
+            Task picture;
+            if (LiveWanted(mood)) picture = ShowLiveAsync(mood);
+            else { HideLive(); picture = NextPictureAsync(); }
             await Task.WhenAny(picture, Task.Delay(1200));
             Schedule();
             Changed?.Invoke();
@@ -59,6 +82,7 @@ namespace Moodglaze.Core
         public async Task RestoreOriginalAsync()
         {
             _timer.Stop();
+            Live?.Hide();
             var snap = Settings.Original;
             Settings.CurrentMoodId = null;
             Settings.Original = null;
@@ -71,7 +95,7 @@ namespace Moodglaze.Core
         {
             _timer.Stop();
             var mood = Current;
-            if (mood == null) return;
+            if (mood == null || LiveWanted(mood)) return; // a live scene doesn't turn over
             int minutes = Settings.PrefsFor(mood.Id).IntervalMinutes;
             if (minutes <= 0) return;
             _timer.Interval = TimeSpan.FromMinutes(minutes);
@@ -83,6 +107,15 @@ namespace Moodglaze.Core
         {
             var mood = Current;
             if (!Settings.ChangeWallpaper) return;
+            if (mood != null && LiveWanted(mood))
+            {
+                if (PaintedArt.IsPainting(path)) return; // it's already there, moving
+                // choosing one of your own pictures means you'd rather see it than the live scene
+                Settings.PrefsFor(mood.Id).Live = false;
+                Save();
+                HideLive();
+                Changed?.Invoke();
+            }
             if (mood != null && PaintedArt.IsPainting(path) && !File.Exists(path))
             {
                 Painting = true; Changed?.Invoke();
@@ -107,6 +140,49 @@ namespace Moodglaze.Core
             return all;
         }
 
+        /// <summary>
+        /// The live scene: the mood's painting becomes the real wallpaper (it's what shows while the scene
+        /// rests, and on the lock screen), then the scene starts moving on top of it.
+        /// </summary>
+        async Task ShowLiveAsync(Mood mood)
+        {
+            _timer.Stop();
+            var slot = PaintedArt.Slots(mood)[0];
+            if (!File.Exists(slot)) { Painting = true; Changed?.Invoke(); }
+            string? painted;
+            try { painted = await PaintedArt.EnsureAsync(mood, slot); }
+            finally { if (Painting) { Painting = false; Changed?.Invoke(); } }
+            if (Current?.Id != mood.Id || !LiveWanted(mood)) return;
+            if (painted != null && !string.Equals(ThemeApplier.CurrentWallpaper(), painted, StringComparison.OrdinalIgnoreCase))
+            {
+                _lastPicture = painted;
+                await Task.Run(() => ThemeApplier.SetWallpaper(painted));
+            }
+            if (Live != null) await Live.ShowAsync(mood);
+        }
+
+        void HideLive()
+        {
+            if (Live?.Mood == null) return;
+            Live.Hide();
+        }
+
+        /// <summary>After the live toggle (or the wallpaper option) changed: start or stop the scene to match.</summary>
+        public async Task RefreshLiveAsync()
+        {
+            if (Current is not Mood mood) { HideLive(); return; }
+            if (LiveWanted(mood)) { await ShowLiveAsync(mood); return; }
+            bool was = Live?.Mood != null;
+            HideLive();
+            if (was && Settings.ChangeWallpaper)
+            {
+                // let Explorer draw the still wallpaper again where the scene was
+                var wall = ThemeApplier.CurrentWallpaper();
+                if (File.Exists(wall)) await Task.Run(() => ThemeApplier.SetWallpaper(wall));
+            }
+            Schedule();
+        }
+
         /// <summary>Re-apply only the colours of the current mood, e.g. after a setting changed.</summary>
         public async Task ReapplyColoursAsync()
         {
@@ -120,7 +196,7 @@ namespace Moodglaze.Core
         public async Task NextPictureAsync()
         {
             var mood = Current;
-            if (mood == null || !Settings.ChangeWallpaper) return;
+            if (mood == null || !Settings.ChangeWallpaper || LiveWanted(mood)) return;
 
             var pics = Rotation(mood);
             if (pics.Count == 0)

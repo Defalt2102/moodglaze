@@ -15,7 +15,7 @@ namespace Moodglaze.Core
     /// The paintings Moodglaze makes for each mood. They are painted on this PC, at the screen's own size,
     /// the first time they're needed, and kept under %AppData%\Moodglaze\painted.
     /// </summary>
-    public static class PaintedArt
+    public static partial class PaintedArt
     {
         /// <summary>Raise this whenever the scenes are repainted differently, so old paintings are replaced.</summary>
         const int ArtVersion = 1;

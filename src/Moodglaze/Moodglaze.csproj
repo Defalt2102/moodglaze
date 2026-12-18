@@ -28,10 +28,17 @@
 
   <ItemGroup>
     <PackageReference Include="Velopack" Version="1.2.161" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Moodglaze.Art\Moodglaze.Art.csproj" />
+  </ItemGroup>
+
+  <!-- the live scene's page and three.js, copied next to the paintings when a scene first plays -->
+  <ItemGroup>
+    <None Remove="Live\**" />
+    <Content Include="Live\**\*.html;Live\**\*.js;Live\**\LICENSE" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

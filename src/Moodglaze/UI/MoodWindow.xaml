@@ -200,11 +200,15 @@
                             </StackPanel>
                         </ScrollViewer>
 
-                        <CheckBox x:Name="OptPainted" Style="{StaticResource HandCheck}" Margin="0,8,0,0" Click="IncludePainted_Click"
-                                  Content="mix in Moodglaze's own paintings"
-                                  ToolTip="Moodglaze paints six pictures for each mood, at your screen's size, the first time they're needed" />
+                        <CheckBox x:Name="OptLive" Style="{StaticResource HandCheck}" Margin="0,8,0,0" Click="Live_Click"
+                                  Content="let the painting move (a live scene behind your icons)"
+                                  ToolTip="clouds drift, water shimmers, things go by. one scene on each screen; it rests whenever a window fills that screen" />
 
-                        <WrapPanel Margin="0,6,0,0" VerticalAlignment="Center">
+                        <CheckBox x:Name="OptPainted" Style="{StaticResource HandCheck}" Margin="0,4,0,0" Click="IncludePainted_Click"
+                                  Content="mix in Moodglaze's own painting"
+                                  ToolTip="Moodglaze paints one picture for each mood, at your screen's size, the first time it's needed" />
+
+                        <WrapPanel x:Name="IntervalRow" Margin="0,6,0,0" VerticalAlignment="Center">
                             <TextBlock Text="change pictures every" FontStyle="Italic" FontSize="13" Foreground="{StaticResource InkSoft}"
                                        VerticalAlignment="Center" Margin="0,0,4,0" />
                             <RadioButton x:Name="Every15" Style="{StaticResource CircleChoice}" GroupName="every" Content="15 min" Tag="15" Checked="Interval_Checked" />
@@ -229,6 +233,8 @@
                             <CheckBox x:Name="OptTaskbar" Style="{StaticResource HandCheck}" Content="taskbar tint (dim moods)" Click="Option_Click" />
                         </UniformGrid>
                         <CheckBox x:Name="OptStartup" Style="{StaticResource HandCheck}" Content="wake up with Windows" Click="Startup_Click" Margin="0,8,0,0" />
+                        <CheckBox x:Name="OptBattery" Style="{StaticResource HandCheck}" Content="let live scenes rest while on battery" Click="Battery_Click" Margin="0,4,0,0"
+                                  ToolTip="the scene holds still (it uses almost nothing then) until the charger is back" />
                         <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                             <TextBlock x:Name="VersionText" FontStyle="Italic" FontSize="12.5" Foreground="{StaticResource InkFaint}" VerticalAlignment="Center" />
                             <Button x:Name="CheckUpdatesButton" Style="{StaticResource LinkButton}" FontSize="12.5" Content="look for a newer version"

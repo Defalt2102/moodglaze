@@ -19,6 +19,7 @@ namespace Moodglaze
         Forms.NotifyIcon? _tray;
         MoodWindow? _window;
         MoodEngine? _engine;
+        LiveDesktop? _live;
         readonly Updater _updater = new();
         DateTime _lastHidden;
 
@@ -66,6 +67,8 @@ namespace Moodglaze
             Resources["GrainBrush"] = Grain.Brush(.55, 180);
 
             _engine = new MoodEngine(SettingsStore.Load());
+            _engine.Live = _live = new LiveDesktop(_engine.Settings);
+            Diagnostics.Log($"WebView2 for live scenes: {LiveDesktop.BrowserVersion ?? "not installed"}");
             _engine.Changed += UpdateTrayText;
             _engine.Resume();
 
@@ -133,13 +136,31 @@ namespace Moodglaze
 
         void Quit()
         {
+            StopLive();
             _updater.ApplyOnExit();
             if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
             Shutdown();
         }
 
+        /// <summary>Takes the live scene off the desktop and has Explorer draw the still painting again.</summary>
+        void StopLive()
+        {
+            if (_live == null) return;
+            bool was = _live.Mood != null;
+            _live.Dispose();
+            _live = null;
+            if (!was) return;
+            try
+            {
+                var wall = ThemeApplier.CurrentWallpaper();
+                if (System.IO.File.Exists(wall)) ThemeApplier.SetWallpaper(wall);
+            }
+            catch (Exception) { }
+        }
+
         protected override void OnExit(ExitEventArgs e)
         {
+            StopLive();
             _tray?.Dispose();
             _mutex?.Dispose();
             base.OnExit(e);
