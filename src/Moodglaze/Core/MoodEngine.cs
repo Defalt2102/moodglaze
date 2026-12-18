@@ -63,6 +63,7 @@ namespace Moodglaze.Core
         public async Task ApplyAsync(Mood mood)
         {
             Settings.Original ??= ThemeApplier.Capture();
+            ThemeApplier.CaptureMissing(Settings.Original);
             Settings.CurrentMoodId = mood.Id;
             Save();
 

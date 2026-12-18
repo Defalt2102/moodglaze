@@ -35,6 +35,7 @@ namespace Moodglaze.Core
         static readonly (string key, string name)[] Watched =
         {
             (Personalize, "AppsUseLightTheme"), (Personalize, "SystemUsesLightTheme"), (Personalize, "ColorPrevalence"),
+            (Personalize, "EnableTransparency"),
             (Dwm, "AccentColor"), (Dwm, "ColorizationColor"), (Dwm, "ColorizationAfterglow"), (Dwm, "ColorPrevalence"),
             (Accent, "AccentColorMenu"), (Accent, "StartColorMenu"), (Accent, "AccentPalette"),
             (Desktop, "WallpaperStyle"), (Desktop, "TileWallpaper"), (Desktop, "AutoColorization"),
@@ -46,8 +47,22 @@ namespace Moodglaze.Core
         public static ThemeSnapshot Capture()
         {
             var snap = new ThemeSnapshot { Wallpaper = CurrentWallpaper() };
+            CaptureMissing(snap);
+            return snap;
+        }
+
+        /// <summary>
+        /// Adds to the snapshot any value it doesn't hold yet, as it is now. A snapshot from an older Moodglaze
+        /// lacks values it has since learned to change; this catches them before they are first changed.
+        /// Returns true if anything was added.
+        /// </summary>
+        public static bool CaptureMissing(ThemeSnapshot snap)
+        {
+            bool added = false;
             foreach (var (key, name) in Watched)
             {
+                if (snap.Entries.Exists(x => x.Key == key && x.Name == name)) continue;
+                added = true;
                 var e = new RegEntry { Key = key, Name = name };
                 using var k = Registry.CurrentUser.OpenSubKey(key);
                 var v = k?.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
@@ -59,7 +74,7 @@ namespace Moodglaze.Core
                 }
                 snap.Entries.Add(e);
             }
-            return snap;
+            return added;
         }
 
         public static void Restore(ThemeSnapshot snap)
@@ -95,6 +110,9 @@ namespace Moodglaze.Core
                     p.SetValue("AppsUseLightTheme", light, RegistryValueKind.DWord);
                     p.SetValue("SystemUsesLightTheme", light, RegistryValueKind.DWord);
                 }
+
+                // every mood looks through frosted glass: the taskbar, Start and menus show the wallpaper softly
+                p.SetValue("EnableTransparency", 1, RegistryValueKind.DWord);
 
                 // Windows only lets the taskbar and Start take the accent while they are dark
                 bool systemDark = (p.GetValue("SystemUsesLightTheme") as int? ?? 1) == 0;

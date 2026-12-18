@@ -4,7 +4,8 @@
 
 Moodglaze lives in the system tray as a little arched window. Click the icon and a sheet
 of paper slides up from the corner, holding your moods as **postage stamps**. Pick one and
-Windows takes on that mood: wallpaper, light or dark mode, accent colour and taskbar tint.
+Windows takes on that mood: wallpaper, light or dark mode, accent colour and taskbar tint,
+with Windows' transparency effects on so the taskbar and Start show the painting through frosted glass.
 A small inked postmark marks the mood you're in.
 
 ## Moods
