@@ -14,6 +14,24 @@ Slow Sunday**. The dashed stamp at the end, *a mood of your own*, opens the mood
 a name, a few words about it, bright or dim, a colour (or *…* for any colour), and a little
 picture for its stamp. Right-click one of your own stamps to tweak it or let it go.
 
+## Paintings
+
+Every mood comes with six paintings of its own place, each one a little different:
+
+| Mood | The place | Painted in |
+|---|---|---|
+| Rainy Window | a town seen through rain on the glass, a mug on the sill | watercolour |
+| Golden Hour | patchwork fields at sundown | oils |
+| Forest Hush | misty fir ridges under a pale sun | cut paper |
+| Midnight Tea | a moonlit lake below a sleeping village | gouache |
+| Snowed In | a cabin with one window lit, under the mountains | oils |
+| Slow Sunday | a peach sky over the sea, a lighthouse and one small sail | watercolour |
+
+They are painted on your PC, at your screen's own size, the first time a mood needs them,
+and kept in `%AppData%\Moodglaze\painted`. The first one takes a few seconds; the next is
+painted in the background before it's wanted. Moods of your own get the paintings of the
+place you chose for their stamp, tinted toward their colour.
+
 ## Your pictures
 
 Each mood has its own pile of wallpapers. Click *tuck one in*, or just drop picture files
@@ -23,7 +41,8 @@ moving the originals later does no harm.
 - Click a picture in the pile to show it right away.
 - Choose how often the pictures change: every **15 min · hour · day · never**.
 - The **×** on a picture sends it to the Recycle Bin. Nothing is ever deleted outright.
-- A mood with no pictures yet uses a plain wash of its own colour.
+- Untick *mix in Moodglaze's own paintings* to keep a mood to your pictures alone.
+- A mood with no pictures at all uses a plain wash of its own colour.
 
 ## Little settings
 
@@ -76,7 +95,10 @@ in Visual Studio or Rider.
 | `src/Moodglaze/Core/Updater.cs` | Checks for, downloads and installs new releases (Velopack + GitHub Releases) |
 | `src/Moodglaze/Core/MoodEngine.cs` | Applies moods and rotates wallpapers; *wake up with Windows* |
 | `src/Moodglaze/Core/PictureStore.cs` | Each mood's picture folder |
-| `src/Moodglaze/Art/StampPainter.cs` | Procedural landscapes painted on the stamps |
+| `src/Moodglaze/Core/PaintedArt.cs` | Paints, caches and tidies each mood's wallpapers and stamp miniatures |
+| `src/Moodglaze.Art/` | The painting engine (no WPF): canvas, masks, watercolour, gouache, cut paper, and the six scenes |
+| `src/Moodglaze/Art/StampPainter.cs` | The quick stamp vignettes shown until a stamp's painting is ready |
+| `tools/ArtPreview/` | Renders the scenes to PNG files, to look at them without Windows |
 | `src/Moodglaze/UI/Paper.xaml` | The look: paper, ink, hand-drawn checkboxes, circled choices, perforated stamps |
 | `src/Moodglaze/UI/MoodWindow.xaml` | The tray sheet and the mood maker |
 

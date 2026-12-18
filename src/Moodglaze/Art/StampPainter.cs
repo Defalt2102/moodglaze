@@ -21,37 +21,37 @@ namespace Moodglaze.Core
             {
                 SkyTop = C("#36424D"), SkyBottom = C("#7D8C95"), Haze = C("#9AA7AE"), Light = C("#C9D2D6"),
                 LightX = .72, LightY = .30, LightSize = .0, Ridges = new[] { C("#64737C"), C("#4B5963"), C("#35414A") },
-                Rain = true, Clouds = true, Mist = .55, Backdrop = C("#46535C"),
+                Rain = true, Clouds = true, Mist = .55, Backdrop = C("#4A5661"),
             },
             [SceneKind.Golden] = () => new ScenePalette
             {
                 SkyTop = C("#E59C62"), SkyBottom = C("#F8DFB3"), Haze = C("#FBE9C8"), Light = C("#FFF4DA"),
                 LightX = .64, LightY = .52, LightSize = .12, Ridges = new[] { C("#E6AE7E"), C("#C98A60"), C("#8E5B44") },
-                Birds = true, Mist = .35, Backdrop = C("#C98A60"),
+                Birds = true, Mist = .35, Backdrop = C("#D69A66"),
             },
             [SceneKind.Forest] = () => new ScenePalette
             {
                 SkyTop = C("#2B3B34"), SkyBottom = C("#93A895"), Haze = C("#BAC8B4"), Light = C("#EEF1DF"),
                 LightX = .30, LightY = .36, LightSize = .075, Ridges = new[] { C("#728B76"), C("#4F6956"), C("#2F4639") },
-                Pines = true, Fireflies = true, Mist = .65, Backdrop = C("#3F5847"),
+                Pines = true, Fireflies = true, Mist = .65, Backdrop = C("#4D6352"),
             },
             [SceneKind.Night] = () => new ScenePalette
             {
                 SkyTop = C("#121833"), SkyBottom = C("#3A4470"), Haze = C("#4D5580"), Light = C("#F4E4BC"),
                 LightX = .70, LightY = .27, LightSize = .085, Ridges = new[] { C("#2A3253"), C("#1B213A") },
-                Moon = true, Stars = true, Water = true, Mist = .25, Backdrop = C("#1E2440"),
+                Moon = true, Stars = true, Water = true, Mist = .25, Backdrop = C("#1D2547"),
             },
             [SceneKind.Snow] = () => new ScenePalette
             {
                 SkyTop = C("#AEBCCA"), SkyBottom = C("#EAEFF3"), Haze = C("#F5F7F9"), Light = C("#FFFFFF"),
                 LightX = .72, LightY = .30, LightSize = .07, Ridges = new[] { C("#D9E1E8"), C("#BCC8D3"), C("#93A4B5") },
-                Pines = true, Snow = true, Mist = .5, Backdrop = C("#AFBCC9"),
+                Pines = true, Snow = true, Mist = .5, Backdrop = C("#B7C6D4"),
             },
             [SceneKind.Seaside] = () => new ScenePalette
             {
                 SkyTop = C("#EFB5A3"), SkyBottom = C("#FCE8D6"), Haze = C("#FFF2E6"), Light = C("#FFF7EC"),
                 LightX = .36, LightY = .56, LightSize = .11, Ridges = new[] { C("#E3AB9B"), C("#C68B7E") },
-                Water = true, Birds = true, Mist = .3, Backdrop = C("#D99C8C"),
+                Water = true, Birds = true, Mist = .3, Backdrop = C("#E3AE96"),
             },
         };
 

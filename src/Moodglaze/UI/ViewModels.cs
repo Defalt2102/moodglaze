@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Moodglaze.Art;
@@ -37,6 +38,17 @@ namespace Moodglaze.UI
             Tilt = (r.NextDouble() - .5) * 5.0;
             Denomination = (new[] { "5", "8", "12", "15", "20", "25", "30", "40" })[index % 8];
             _image = Paint(mood);
+            _ = LoadPaintingAsync();
+        }
+
+        /// <summary>Swap the quick vignette for the mood's own miniature painting once it's ready.</summary>
+        async Task LoadPaintingAsync()
+        {
+            var mood = Mood;
+            var painting = await PaintedArt.StampAsync(mood);
+            if (painting == null || mood != Mood) return;
+            _image = painting;
+            Raise(nameof(Image));
         }
 
         public string Name => Mood.Name;
@@ -49,18 +61,10 @@ namespace Moodglaze.UI
             Mood = mood;
             _image = Paint(mood);
             Raise(nameof(Image)); Raise(nameof(Name));
+            _ = LoadPaintingAsync();
         }
 
-        /// <summary>string.GetHashCode changes every run; stamps should look the same every day.</summary>
-        public static int StableHash(string s)
-        {
-            unchecked
-            {
-                uint h = 2166136261;
-                foreach (char c in s) { h ^= c; h *= 16777619; }
-                return (int)(h & 0x7fffffff);
-            }
-        }
+        public static int StableHash(string s) => PaintedArt.StableHash(s);
 
         public static ImageSource Paint(Mood mood) =>
             StampPainter.Paint(mood, 184, 200, StableHash(mood.Id) % 10_000);
@@ -75,25 +79,23 @@ namespace Moodglaze.UI
         public ImageSource? Thumb { get; }
         public double Tilt { get; }
 
-        public PictureVM(string path, int index)
+        /// <summary>One of Moodglaze's own paintings, rather than a picture tucked in by hand.</summary>
+        public bool IsPainted { get; }
+        public bool HasThumb => Thumb != null;
+        public string Caption { get; }
+
+        public PictureVM(string path, int index, string? medium = null)
         {
             Path = path;
+            IsPainted = medium != null;
             Tilt = index % 2 == 0 ? -2.2 : 1.8;
-            try
-            {
-                var bmp = new BitmapImage();
-                bmp.BeginInit();
-                bmp.CacheOption = BitmapCacheOption.OnLoad; // don't keep the file locked
-                bmp.DecodePixelWidth = 180;
-                bmp.UriSource = new Uri(path);
-                bmp.EndInit();
-                bmp.Freeze();
-                Thumb = bmp;
-            }
+            Caption = IsPainted
+                ? (File.Exists(path) ? $"painted by Moodglaze, in {medium}" : $"not painted yet; click to paint it now ({medium})")
+                : System.IO.Path.GetFileName(path);
+            if (!File.Exists(path)) return;
+            try { Thumb = PaintedArt.Load(path, 180); }
             catch (Exception) { Thumb = null; }
         }
-
-        public string FileName => System.IO.Path.GetFileName(Path);
     }
 
     public sealed class SceneOptionVM

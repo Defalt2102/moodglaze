@@ -58,6 +58,7 @@ namespace Moodglaze.UI
             Drop += OnDrop;
 
             _engine.Changed += () => Dispatcher.BeginInvoke(Refresh);
+            PaintedArt.Painted += _ => Dispatcher.BeginInvoke(RefreshPile);
         }
 
         // ------------------------------------------------------------ showing & hiding
@@ -135,6 +136,8 @@ namespace Moodglaze.UI
                 NowText.Text = string.IsNullOrWhiteSpace(mood.Whisper)
                     ? $"right now: {mood.Name}."
                     : $"right now: {mood.Name} — {mood.Whisper}.";
+            if (!_busy && mood != null && _engine.Painting)
+                NowText.Text += $" (painting a picture for it, in {PaintedArt.Medium(mood)}…)";
 
             RestoreButton.IsEnabled = _engine.Settings.Original != null;
             RefreshPile();
@@ -187,15 +190,24 @@ namespace Moodglaze.UI
             PileHint.Visibility = Visibility.Collapsed;
             PileMoodName.Text = mood.Name;
 
+            bool painted = _engine.Settings.PrefsFor(mood.Id).IncludePainted;
             var pics = PictureStore.List(mood.Id);
-            for (int i = 0; i < pics.Count; i++) _pile.Add(new PictureVM(pics[i], i));
+            int i = 0;
+            if (painted)
+            {
+                var medium = PaintedArt.Medium(mood);
+                foreach (var slot in PaintedArt.Slots(mood)) _pile.Add(new PictureVM(slot, i++, medium));
+            }
+            foreach (var p in pics) _pile.Add(new PictureVM(p, i++));
 
-            PileCount.Text = pics.Count switch { 0 => "", 1 => "one tucked in", _ => $"{pics.Count} tucked in" };
-            PileEmpty.Visibility = pics.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            string yours = pics.Count switch { 0 => "", 1 => "one of yours", _ => $"{pics.Count} of yours" };
+            PileCount.Text = painted ? (pics.Count == 0 ? "six paintings" : "six paintings, " + yours) : yours.Replace("of yours", "tucked in");
+            PileEmpty.Visibility = !painted && pics.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             PileEmpty.Text = "none yet, so the desktop rests in a plain wash of this mood's colour. drop some pictures here.";
-            NextButton.IsEnabled = pics.Count > 1 && _engine.Settings.ChangeWallpaper;
+            NextButton.IsEnabled = _engine.Rotation(mood).Count > 1 && _engine.Settings.ChangeWallpaper;
 
             _loadingOptions = true;
+            OptPainted.IsChecked = painted;
             int minutes = _engine.Settings.PrefsFor(mood.Id).IntervalMinutes;
             (minutes switch { 15 => Every15, 60 => Every60, 1440 => Every1440, 0 => Every0, _ => Every60 }).IsChecked = true;
             _loadingOptions = false;
@@ -288,9 +300,19 @@ namespace Moodglaze.UI
             if (((FrameworkElement)sender).Tag is PictureVM p) await _engine.ShowPictureAsync(p.Path);
         }
 
+        async void IncludePainted_Click(object sender, RoutedEventArgs e)
+        {
+            var mood = _engine.Current;
+            if (_loadingOptions || mood == null) return;
+            _engine.Settings.PrefsFor(mood.Id).IncludePainted = OptPainted.IsChecked == true;
+            _engine.Save();
+            RefreshPile();
+            await _engine.NextPictureAsync();
+        }
+
         void RemovePicture_Click(object sender, RoutedEventArgs e)
         {
-            if (((FrameworkElement)sender).Tag is not PictureVM p) return;
+            if (((FrameworkElement)sender).Tag is not PictureVM { IsPainted: false } p) return;
             _suppressTuck = true;
             try { PictureStore.Remove(p.Path); }
             catch (Exception) { /* the file may be in use or already gone */ }
@@ -559,6 +581,7 @@ namespace Moodglaze.UI
             s.Prefs.Remove(_editing.Id);
             if (s.CurrentMoodId == _editing.Id) s.CurrentMoodId = null;
             _suppressTuck = true;
+            PaintedArt.Forget(_editing.Id);
             try { PictureStore.ForgetMood(_editing.Id); }
             catch (Exception) { }
             finally { _suppressTuck = false; }

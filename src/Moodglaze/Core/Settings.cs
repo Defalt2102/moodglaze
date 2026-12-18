@@ -11,6 +11,9 @@ namespace Moodglaze.Core
     {
         /// <summary>Minutes between wallpaper changes; 0 means never.</summary>
         public int IntervalMinutes { get; set; } = 60;
+
+        /// <summary>Whether Moodglaze's own paintings join this mood's rotation.</summary>
+        public bool IncludePainted { get; set; } = true;
     }
 
     public sealed class AppSettings

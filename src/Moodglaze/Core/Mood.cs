@@ -36,12 +36,12 @@ namespace Moodglaze.Core
     {
         public static IReadOnlyList<Mood> BuiltIn { get; } = new List<Mood>
         {
-            new() { Id = "rainy-window", Name = "Rainy Window", Whisper = "soft grey, tea going cold", Dark = true,  Accent = "#6F8FA3", Scene = SceneKind.Rain },
-            new() { Id = "golden-hour",  Name = "Golden Hour",  Whisper = "warm light, slow thoughts",  Dark = false, Accent = "#C8743A", Scene = SceneKind.Golden },
-            new() { Id = "forest-hush",  Name = "Forest Hush",  Whisper = "moss, mist and quiet",       Dark = true,  Accent = "#6E8B5A", Scene = SceneKind.Forest },
-            new() { Id = "midnight-tea", Name = "Midnight Tea", Whisper = "lamp on, world off",         Dark = true,  Accent = "#C9A25E", Scene = SceneKind.Night },
-            new() { Id = "snowed-in",    Name = "Snowed In",    Whisper = "blankets, nowhere to be",    Dark = false, Accent = "#6E8AA6", Scene = SceneKind.Snow },
-            new() { Id = "slow-sunday",  Name = "Slow Sunday",  Whisper = "peach skies, salt air",      Dark = false, Accent = "#C0675F", Scene = SceneKind.Seaside },
+            new() { Id = "rainy-window", Name = "Rainy Window", Whisper = "drops on the glass, coffee going cold", Dark = true,  Accent = "#7393A8", Scene = SceneKind.Rain },
+            new() { Id = "golden-hour",  Name = "Golden Hour",  Whisper = "amber fields, nowhere to hurry",        Dark = false, Accent = "#C47A3D", Scene = SceneKind.Golden },
+            new() { Id = "forest-hush",  Name = "Forest Hush",  Whisper = "fir and mist under a pale sun",         Dark = true,  Accent = "#6F8F62", Scene = SceneKind.Forest },
+            new() { Id = "midnight-tea", Name = "Midnight Tea", Whisper = "moon on the lake, lamp still on",       Dark = true,  Accent = "#CFA45C", Scene = SceneKind.Night },
+            new() { Id = "snowed-in",    Name = "Snowed In",    Whisper = "woodsmoke and one window lit",          Dark = false, Accent = "#6A8DB0", Scene = SceneKind.Snow },
+            new() { Id = "slow-sunday",  Name = "Slow Sunday",  Whisper = "peach skies, salt air, one small sail", Dark = false, Accent = "#C76E5A", Scene = SceneKind.Seaside },
         };
 
         /// <summary>A hand-picked set of accent colours for the mood maker.</summary>
