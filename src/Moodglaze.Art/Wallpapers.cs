@@ -13,13 +13,13 @@ namespace Moodglaze.Art
     /// </summary>
     public static class Wallpapers
     {
-        /// <summary>How many paintings each mood keeps in its rotation.</summary>
-        public const int Variations = 6;
+        /// <summary>How many paintings each mood keeps in its rotation: one, which can also come alive (see <see cref="LiveScene"/>).</summary>
+        public const int Variations = 1;
 
         /// <summary>Painting at more than this many pixels across only costs time; Windows scales the rest.</summary>
         public const int MaxWidth = 3840;
 
-        public static Canvas Paint(ArtScene scene, int width, int height, int seed, Rgb? tint = null, float tintAmount = 0)
+        public static Canvas Paint(ArtScene scene, int width, int height, int seed, Rgb? tint = null, float tintAmount = 0, Live? live = null)
         {
             if (width > MaxWidth)
             {
@@ -30,12 +30,12 @@ namespace Moodglaze.Art
             var c = new Canvas(width, height);
             switch (scene)
             {
-                case ArtScene.Golden: GoldenHour.Paint(c, seed); break;
-                case ArtScene.Snow: SnowedIn.Paint(c, seed); break;
-                case ArtScene.Forest: ForestHush.Paint(c, seed); break;
-                case ArtScene.Night: MidnightTea.Paint(c, seed); break;
-                case ArtScene.Rain: RainyWindow.Paint(c, seed); break;
-                case ArtScene.Seaside: SlowSunday.Paint(c, seed); break;
+                case ArtScene.Golden: GoldenHour.Paint(c, seed, live); break;
+                case ArtScene.Snow: SnowedIn.Paint(c, seed, live); break;
+                case ArtScene.Forest: ForestHush.Paint(c, seed, live); break;
+                case ArtScene.Night: MidnightTea.Paint(c, seed, live); break;
+                case ArtScene.Rain: RainyWindow.Paint(c, seed, live); break;
+                case ArtScene.Seaside: SlowSunday.Paint(c, seed, live); break;
             }
             if (tint.HasValue && tintAmount > 0) c.Tint(tint.Value, tintAmount);
             return c;

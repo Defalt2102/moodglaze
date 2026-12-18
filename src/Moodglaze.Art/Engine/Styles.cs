@@ -114,6 +114,7 @@ namespace Moodglaze.Art.Engine
         public static void Layer(Canvas c, Mask shape, Rgb colour, Paper paper, float shadow = .5f, float shadowSize = 10,
             float lift = 5, float rimLight = .1f, Func<int, int, Rgb>? shade = null)
         {
+            if (c.Muted) return;
             float u = c.U;
             int W = c.W, H = c.H;
             var soft = shape.Clone().Blur(shadowSize * u);

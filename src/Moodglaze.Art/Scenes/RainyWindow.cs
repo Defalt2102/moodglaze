@@ -12,7 +12,7 @@ namespace Moodglaze.Art.Scenes
     /// </summary>
     static class RainyWindow
     {
-        public static void Paint(Canvas c, int seed)
+        public static void Paint(Canvas c, int seed, Live? live = null)
         {
             var r = new Random(seed * 7919 + 17);
             var n = new Noise(seed + 400);
@@ -96,9 +96,17 @@ namespace Moodglaze.Art.Scenes
             // a grey wash of mood over the whole pane
             c.Shade((x, y, col) => Lerp(col, col * Hex("#B9C3CC"), .55f));
 
-            Trails(c, sharp, r, n, u);
-            Drops(c, sharp, r, u);
-            Sill(c, r, n, paper, seed, u);
+            if (live != null)
+            {
+                live.Images["view"] = sharp;
+                live.Info["horizon"] = horizon;
+                live.Info["street"] = street;
+                live.Info["lamps"] = lamps.ConvertAll(l => new[] { l.x, l.y });
+                live.Info["windows"] = lights.ConvertAll(l => new[] { l.x, l.y, l.s });
+            }
+            Live.Animated(live, c, () => Trails(c, sharp, r, n, u));
+            Live.Animated(live, c, () => Drops(c, sharp, r, u));
+            Sill(c, r, n, paper, seed, u, live);
 
             c.Shade((x, y, col) => col * (1 + paper.Tooth(x, y) * .03f + paper.Cloud(x, y) * .02f));
             c.Vignette(.35f, Hex("#7E8A96"), .5f);
@@ -179,6 +187,7 @@ namespace Moodglaze.Art.Scenes
             float ry = rad * 1.12f;
             int x0 = Math.Max(0, (int)(cx - rad - 2)), x1 = Math.Min(W - 1, (int)(cx + rad + 2));
             int y0 = Math.Max(0, (int)(cy - ry - 2)), y1 = Math.Min(H - 1, (int)(cy + ry + 3 * u + 2));
+            if (c.Muted) return;
             float zoom = 3.2f;
             for (int y = y0; y <= y1; y++)
                 for (int x = x0; x <= x1; x++)
@@ -210,7 +219,7 @@ namespace Moodglaze.Art.Scenes
         }
 
         /// <summary>The painted windowsill, and the mug left on it.</summary>
-        static void Sill(Canvas c, Random r, Noise n, Paper paper, int seed, float u)
+        static void Sill(Canvas c, Random r, Noise n, Paper paper, int seed, float u, Live? live)
         {
             int W = c.W, H = c.H;
             float top = H - r.Range(95, 120) * u;
@@ -236,6 +245,14 @@ namespace Moodglaze.Art.Scenes
             var handleOuter = new Mask(W, H).Ellipse(hx, by - mh * .55f, 24 * u, 30 * u, u);
             var handleInner = new Mask(W, H).Ellipse(hx + (left ? 3 : -3) * u, by - mh * .55f, 13 * u, 18 * u, u);
             handleOuter.Minus(handleInner).Minus(body);
+            if (live != null)
+            {
+                var front = sill.Clone().Union(body).Union(handleOuter);
+                front.Ellipse(mx, by - mh, mw / 2, 7 * u, u);
+                live.Masks["front"] = front;
+                live.Info["sill"] = top;
+                live.Info["steam"] = new[] { mx, by - mh - 6 * u, mw };
+            }
             var mugCol = Hex("#E7DDCE");
             c.Paint(new Mask(W, H).Ellipse(mx + 6 * u, by + 1 * u, mw * .62f, 7 * u, 4 * u), Hex("#6B5A4C"), .35f);
             c.Paint(handleOuter, mugCol.Darker(.08f));
@@ -257,7 +274,7 @@ namespace Moodglaze.Art.Scenes
                 pts.Add((mx + MathF.Sin(t * 7 + seed) * 10 * u * t, by - mh - 8 * u - t * 90 * u));
             }
             steam.Stroke(pts, 4 * u, 1 * u).Blur(2.5f * u);
-            c.Paint(steam, Hex("#F5F6F7"), .45f);
+            Live.Animated(live, c, () => c.Paint(steam, Hex("#F5F6F7"), .45f));
         }
     }
 }

@@ -11,7 +11,7 @@ namespace Moodglaze.Art.Scenes
     /// </summary>
     static class SnowedIn
     {
-        public static void Paint(Canvas c, int seed)
+        public static void Paint(Canvas c, int seed, Live? live = null)
         {
             var r = new Random(seed * 7919 + 5);
             var n = new Noise(seed + 100);
@@ -35,7 +35,18 @@ namespace Moodglaze.Art.Scenes
                 float v = n.Fbm(x / (520 * u), y / (110 * u), 4);
                 return M.Smooth(-.05f, .35f, v) * .38f * (1 - M.Smooth(horizon - 220 * u, horizon, y));
             });
-            c.Paint(cloud, (x, y) => Lerp(Hex("#C9D0DD"), Hex("#EEF0F4"), M.Smooth(0, horizon, y)));
+            Live.Animated(live, c, () => c.Paint(cloud, (x, y) => Lerp(Hex("#C9D0DD"), Hex("#EEF0F4"), M.Smooth(0, horizon, y))));
+            var land = live != null ? new Mask(W, H) : null;
+            if (live != null)
+            {
+                live.Info["sun"] = new[] { sx, sy, 26 * u };
+                live.Info["horizon"] = horizon;
+                live.Info["clouds"] = new Dictionary<string, object>
+                {
+                    ["shadow"] = "#C9D0DD", ["lit"] = "#EEF0F4", ["top"] = 0f, ["bottom"] = horizon,
+                    ["scale"] = 520 * u, ["streak"] = 110 * u, ["cover"] = .38f,
+                };
+            }
 
             // far mountains, snow on their shoulders
             for (int k = 0; k < 2; k++)
@@ -50,6 +61,7 @@ namespace Moodglaze.Art.Scenes
                 var snow = Hex("#F3F5F9");
                 float hazeK = k == 0 ? .42f : .24f;
                 Mountains(c, top, rock, snow, skyHaze, hazeK, amp, sx, mn, u);
+                land?.Union(new Mask(W, H).Band(top));
                 c.Paint(Mask.FromFunc(W, H, (x, y) => MathF.Exp(-MathF.Pow((y - baseY - 10 * u) / (55 * u), 2)) * .5f), skyHaze);
             }
 
@@ -101,7 +113,7 @@ namespace Moodglaze.Art.Scenes
                 PaintSnowField(c, ground, Hex("#F7F8FB"), Hex("#A9B8CF"), n, u, 220);
                 float cabinY = Skyline.At(ground, cabinX) + 8 * u;
                 Fence(c, r, cabinX, cabinY, u);
-                Cabin(c, r, n, cabinX, cabinY, u);
+                Cabin(c, r, n, cabinX, cabinY, u, live);
             }
 
             // a snowbank right in front, with a few dry stalks poking through
@@ -109,10 +121,11 @@ namespace Moodglaze.Art.Scenes
                 var hn = new Noise(seed * 11 + 1);
                 var ground = Skyline.Make(W, x => H - 90 * u - 60 * u * (hn.Fbm(x / (420 * u), 3) + .4f));
                 PaintSnowField(c, ground, Hex("#F9FAFC"), Hex("#9FB0CA"), n, u, 160);
-                Stalks(c, r, ground, u);
+                Live.Moving(live, c, () => Stalks(c, r, ground, u, live));
             }
 
-            Snowfall(c, r, u);
+            if (land != null) live!.Masks["land"] = land;
+            Live.Animated(live, c, () => Snowfall(c, r, u));
 
             c.Bloom(.86f, 26 * u, .25f, Hex("#FFF4E4"));
             c.Shade((x, y, col) => col * (1 + .016f * n.Fbm(x / (30 * u), y / (7 * u), 3)));
@@ -190,7 +203,7 @@ namespace Moodglaze.Art.Scenes
             });
         }
 
-        static void Cabin(Canvas c, Random r, Noise n, float cx, float gy, float u)
+        static void Cabin(Canvas c, Random r, Noise n, float cx, float gy, float u, Live? live)
         {
             int W = c.W, H = c.H;
             float w = r.Range(100, 118) * u, h = w * .6f, rh = w * .55f;
@@ -208,7 +221,8 @@ namespace Moodglaze.Art.Scenes
                 sxp += drift * (6 + 10 * t) * u;
             }
             smoke.Blur(4 * u);
-            c.Paint(smoke, Hex("#E9EDF3"), .75f);
+            Live.Animated(live, c, () => c.Paint(smoke, Hex("#E9EDF3"), .75f));
+            if (live != null) live.Info["chimney"] = new[] { chx, chTop - 6 * u, drift };
 
             // chimney
             var chim = new Mask(W, H).Polygon(Pts.Rect(chx - 7 * u, chTop, 14 * u, rh * .55f + 30 * u));
@@ -227,6 +241,7 @@ namespace Moodglaze.Art.Scenes
             // the lit window and door
             float ww = w * .3f, wh = h * .42f, wx = cx - ww / 2 - w * .12f, wy = eave - wh * .15f;
             var win = new Mask(W, H).Polygon(Pts.Rect(wx, wy, ww, wh));
+            if (live != null) live.Info["window"] = new[] { wx, wy, ww, wh, gy };
             c.Paint(win, (x, y) => Lerp(Hex("#FFD58A"), Hex("#F2A65A"), (y - wy) / wh));
             var bars = new Mask(W, H)
                 .Line(wx + ww / 2, wy, wx + ww / 2, wy + wh, 2 * u)
@@ -277,9 +292,10 @@ namespace Moodglaze.Art.Scenes
             c.Paint(caps, Hex("#F7F9FC"));
         }
 
-        static void Stalks(Canvas c, Random r, float[] ground, float u)
+        static void Stalks(Canvas c, Random r, float[] ground, float u, Live? live)
         {
             var m = new Mask(c.W, c.H);
+            var sway = live != null ? new Mask(c.W, c.H) : null;
             int clumps = r.Next(3, 7);
             for (int k = 0; k < clumps; k++)
             {
@@ -293,10 +309,16 @@ namespace Moodglaze.Art.Scenes
                     var pts = new List<(float, float)>();
                     for (int s = 0; s <= 6; s++) { float t = s / 6f; pts.Add((x + lean * t * t, y - h * t)); }
                     m.Stroke(pts, 2.2f * u, .6f * u);
-                    if (r.Chance(.4f)) m.Ellipse(pts[^1].Item1, pts[^1].Item2, 2.4f * u, 5 * u, u);
+                    sway?.StrokeRamp(pts, 2.2f * u, .6f * u, 0, h / (120 * u));
+                    if (r.Chance(.4f))
+                    {
+                        m.Ellipse(pts[^1].Item1, pts[^1].Item2, 2.4f * u, 5 * u, u);
+                        sway?.Ellipse(pts[^1].Item1, pts[^1].Item2, 3.4f * u, 6 * u, u, h / (120 * u));
+                    }
                 }
             }
             c.Paint(m, Hex("#7B6A5C"), .9f);
+            if (live != null) live.Sprites["stalks"] = (m, sway, false);
         }
 
         static void Snowfall(Canvas c, Random r, float u)

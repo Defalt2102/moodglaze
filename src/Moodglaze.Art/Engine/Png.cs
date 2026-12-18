@@ -13,27 +13,42 @@ namespace Moodglaze.Art.Engine
             Write(f, bgra, w, h);
         }
 
-        public static void Write(Stream s, byte[] bgra, int w, int h)
+        public static void Write(Stream s, byte[] bgra, int w, int h) => Write(s, bgra, w, h, Kind.Rgb);
+
+        /// <summary>What goes in the file: colour only, colour with transparency, or one grey channel.</summary>
+        public enum Kind { Rgb, Rgba, Grey }
+
+        /// <param name="data">BGRA pixels for <see cref="Kind.Rgb"/> and <see cref="Kind.Rgba"/>; one byte a pixel for <see cref="Kind.Grey"/>.</param>
+        public static void Write(Stream s, byte[] data, int w, int h, Kind kind)
         {
             s.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
             var ihdr = new byte[13];
             BE(ihdr, 0, w); BE(ihdr, 4, h);
-            ihdr[8] = 8; ihdr[9] = 2; // 8-bit RGB
+            ihdr[8] = 8; ihdr[9] = kind switch { Kind.Rgba => 6, Kind.Grey => 0, _ => 2 };
             Chunk(s, "IHDR", ihdr);
 
+            int ch = kind switch { Kind.Rgba => 4, Kind.Grey => 1, _ => 3 };
             using var raw = new MemoryStream();
-            using (var z = new ZLibStream(raw, CompressionLevel.Fastest, true))
+            using (var z = new ZLibStream(raw, CompressionLevel.Optimal, true))
             {
-                var line = new byte[w * 3 + 1];
+                var line = new byte[w * ch + 1];
+                var prev = new byte[w * ch + 1];
                 for (int y = 0; y < h; y++)
                 {
-                    line[0] = 0;
                     for (int x = 0; x < w; x++)
                     {
+                        int o = 1 + x * ch;
+                        if (kind == Kind.Grey) { line[o] = data[y * w + x]; continue; }
                         int i = (y * w + x) * 4;
-                        line[1 + x * 3] = bgra[i + 2]; line[2 + x * 3] = bgra[i + 1]; line[3 + x * 3] = bgra[i];
+                        line[o] = data[i + 2]; line[o + 1] = data[i + 1]; line[o + 2] = data[i];
+                        if (ch == 4) line[o + 3] = data[i + 3];
                     }
-                    z.Write(line);
+                    // the "up" filter: smooth paintings compress far better as differences from the row above
+                    var f = new byte[line.Length];
+                    f[0] = 2;
+                    for (int k = 1; k < line.Length; k++) f[k] = (byte)(line[k] - prev[k]);
+                    z.Write(f);
+                    (prev, line) = (line, prev);
                 }
             }
             Chunk(s, "IDAT", raw.ToArray());

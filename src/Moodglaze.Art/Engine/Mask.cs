@@ -68,6 +68,8 @@ namespace Moodglaze.Art.Engine
         public Mask Times(Mask o) { for (int i = 0; i < A.Length; i++) A[i] *= o.A[i]; return this; }
         public Mask Minus(Mask o) { for (int i = 0; i < A.Length; i++) A[i] = Math.Max(0, A[i] - o.A[i]); return this; }
         public Mask Union(Mask o) { for (int i = 0; i < A.Length; i++) A[i] = Math.Max(A[i], o.A[i]); return this; }
+        /// <summary>Spreads the mask a little past its edges, so a sprite catches the wash that bled out of it.</summary>
+        public Mask Grow(float sigma) { var o = (float[])A.Clone(); Blur(sigma); for (int i = 0; i < A.Length; i++) A[i] = Math.Min(1, Math.Max(o[i], A[i] * 3)); return this; }
         public Mask Scale(float k) { for (int i = 0; i < A.Length; i++) A[i] *= k; return this; }
 
         public static Mask FromFunc(int w, int h, Func<int, int, float> f)
@@ -218,6 +220,24 @@ namespace Moodglaze.Art.Engine
                 float len = Dist(a, b);
                 float ra = M.Lerp(w0, w1, run / total) / 2, rb = M.Lerp(w0, w1, (run + len) / total) / 2;
                 Segment(a, b, ra, rb, alpha);
+                run += len;
+            }
+            return this;
+        }
+
+        /// <summary>Like <see cref="Stroke"/>, but the value runs from <paramref name="a0"/> to <paramref name="a1"/> along it.</summary>
+        public Mask StrokeRamp(IReadOnlyList<(float x, float y)> pts, float w0, float w1, float a0, float a1)
+        {
+            float total = 0;
+            for (int i = 1; i < pts.Count; i++) total += Dist(pts[i - 1], pts[i]);
+            if (total <= 0) return this;
+            float run = 0;
+            for (int i = 1; i < pts.Count; i++)
+            {
+                var a = pts[i - 1]; var b = pts[i];
+                float len = Dist(a, b);
+                float ra = M.Lerp(w0, w1, run / total) / 2, rb = M.Lerp(w0, w1, (run + len) / total) / 2;
+                Segment(a, b, ra, rb, M.Lerp(a0, a1, (run + len * .5f) / total));
                 run += len;
             }
             return this;

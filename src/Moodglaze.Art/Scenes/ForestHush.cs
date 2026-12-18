@@ -11,7 +11,7 @@ namespace Moodglaze.Art.Scenes
     /// </summary>
     static class ForestHush
     {
-        public static void Paint(Canvas c, int seed)
+        public static void Paint(Canvas c, int seed, Live? live = null)
         {
             var r = new Random(seed * 7919 + 9);
             var n = new Noise(seed + 200);
@@ -32,6 +32,15 @@ namespace Moodglaze.Art.Scenes
             var sun = new Mask(W, H).Disc(sx, sy, 58 * u, u);
             PaperCut.Layer(c, sun, Hex("#F7F4E2"), paper, .25f, 8, 4, .06f);
 
+            var land = live != null ? new Mask(W, H) : null;
+            var mists = new List<float[]>();
+            if (live != null)
+            {
+                live.Info["sun"] = new[] { sx, sy, 58 * u };
+                live.Info["fog"] = "#DDE3CB";
+                live.Info["firefly"] = "#F4E8A6";
+                live.Info["mists"] = mists;
+            }
             int layers = 6;
             var near = Hex("#17241E");
             var far = Hex("#B4C2A6");
@@ -76,24 +85,33 @@ namespace Moodglaze.Art.Scenes
                 }
 
                 var mask = new Mask(W, H).Band(top);
+                land?.Union(mask);
+                if (live != null)
+                {
+                    mists.Add(new[] { i, (last != null ? lastBase : baseY - 120 * u) - 60 * u, baseY + 20 * u });
+                    if (i >= 2) live.Sprites[$"layer{i}"] = (mask, null, true);
+                    if (i == layers - 2) live.Info["fireflyTop"] = baseY - 60 * u;
+                }
                 PaperCut.Layer(c, mask, col, paper, .18f + .14f * t, 5 + 7 * t, 2 + 3 * t, .1f + .06f * (1 - t),
                     (x, y) => col.Darker(M.Smooth(baseY - amp, baseY + 200 * u, y) * .14f));
                 last = mask; lastBase = baseY;
 
-                if (i == 1) Rays(c, r, n, sx, sy, u);
-                if (i >= layers - 2) Fireflies(c, r, mask, baseY, u, i == layers - 1 ? 9 : 6);
+                if (i == 1) Live.Animated(live, c, () => Rays(c, r, n, sx, sy, u, live));
+                if (i >= layers - 2) Live.Animated(live, c, () => Fireflies(c, r, mask, baseY, u, i == layers - 1 ? 9 : 6));
             }
 
-            Ferns(c, r, paper, u, Hex("#22342A"));
+            if (land != null) live!.Masks["land"] = land;
+            Live.Moving(live, c, () => Ferns(c, r, paper, u, Hex("#22342A"), live));
 
             c.Vignette(.42f, Hex("#5A6A58"), .45f);
             c.Grain(.03f, seed);
         }
 
-        static void Rays(Canvas c, Random r, Noise n, float sx, float sy, float u)
+        static void Rays(Canvas c, Random r, Noise n, float sx, float sy, float u, Live? live)
         {
             int W = c.W, H = c.H;
             float baseAng = MathF.PI / 2 + r.Range(-.35f, .35f);
+            if (live != null) live.Info["rays"] = new Dictionary<string, object> { ["angle"] = baseAng, ["color"] = "#F3F2DC" };
             var m = Mask.FromFunc(W, H, (x, y) =>
             {
                 if (y < sy) return 0;
@@ -122,7 +140,7 @@ namespace Moodglaze.Art.Scenes
         }
 
         /// <summary>Fronds cut from the darkest sheet, curling in from the bottom corners.</summary>
-        static void Ferns(Canvas c, Random r, Paper paper, float u, Rgb col)
+        static void Ferns(Canvas c, Random r, Paper paper, float u, Rgb col, Live? live)
         {
             int W = c.W, H = c.H;
             var m = new Mask(W, H);
@@ -167,6 +185,13 @@ namespace Moodglaze.Art.Scenes
                 }
             }
             PaperCut.Layer(c, m, col, paper, .55f, 14, 7, .05f);
+            if (live != null)
+            {
+                // the fronds and their paper shadow move together; they sway more towards their tips
+                var shape = m.Clone().Blur(10 * u).Scale(1.6f).Map((x, y, v) => Math.Min(1, v)).Union(m);
+                var sway = Mask.FromFunc(W, H, (x, y) => M.Clamp01((H - y) / (380 * u)));
+                live.Sprites["ferns"] = (shape, sway, false);
+            }
         }
     }
 }

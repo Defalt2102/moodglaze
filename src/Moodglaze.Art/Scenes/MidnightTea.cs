@@ -14,7 +14,7 @@ namespace Moodglaze.Art.Scenes
         static readonly Rgb Cream = Hex("#F3E2B4");
         static readonly Rgb Amber = Hex("#F2B95E");
 
-        public static void Paint(Canvas c, int seed)
+        public static void Paint(Canvas c, int seed, Live? live = null)
         {
             var r = new Random(seed * 7919 + 13);
             var n = new Noise(seed + 300);
@@ -29,7 +29,14 @@ namespace Moodglaze.Art.Scenes
             float mx = W * (r.Chance(.5f) ? r.Range(.18f, .38f) : r.Range(.62f, .82f));
             float my = H * r.Range(.17f, .27f), mr = r.Range(46, 58) * u;
 
-            Stars(c, r, n, shore, mx, my, mr, u);
+            Live.Animated(live, c, () => Stars(c, r, n, shore, mx, my, mr, u, live));
+            if (live != null)
+            {
+                live.Info["moon"] = new[] { mx, my, mr };
+                live.Info["shore"] = shore;
+                live.Info["cream"] = Cream.ToString();
+                live.Info["amber"] = Amber.ToString();
+            }
 
             // flat halos, like rings of thinned paint
             c.Paint(new Mask(W, H).Disc(mx, my, mr * 3.4f, 1.5f * u), Cream, .035f);
@@ -44,7 +51,8 @@ namespace Moodglaze.Art.Scenes
             craters.Times(new Mask(W, H).Disc(mx, my, mr * .95f, u));
             c.Paint(craters, Hex("#E2CC97"), .6f);
 
-            Clouds(c, r, n, mx, my, mr, shore, u);
+            Live.Animated(live, c, () => Clouds(c, r, n, mx, my, mr, shore, u, live));
+            var land = live != null ? Mask.FromFunc(W, H, (x, y) => y >= shore ? 1 : 0) : null;
 
             // hills across the lake
             var hillCols = new[] { Hex("#2A3362"), Hex("#1F2754") };
@@ -67,13 +75,16 @@ namespace Moodglaze.Art.Scenes
                 var m = new Mask(W, H).Band(trees, Skyline.Make(W, _ => shore + 1));
                 Gouache.Shape(c, m, hillCols[k], n, 1.2f);
                 hillMasks.Add((m, hillCols[k]));
+                land?.Union(m);
                 if (k == 1) { villageHill = m; villageTop = top; }
             }
 
             var lights = Village(c, r, n, villageTop!, shore, W * r.Range(.2f, .8f), u);
 
-            Lake(c, r, n, hillMasks, lights, mx, my, mr, shore, u);
-            NearShore(c, r, n, u);
+            if (land != null) live!.Masks["land"] = land;
+            if (live != null) live.Info["windows"] = lights.ConvertAll(l => new[] { l.x, l.y, 5 * u });
+            Lake(c, r, n, hillMasks, lights, mx, my, mr, shore, u, live);
+            NearShore(c, r, n, u, live, shore);
 
             // matte gouache: brush drag and a dry paper tooth
             c.Shade((x, y, col) => col * (1 + .03f * n.Fbm(x / (260 * u), y / (6 * u), 3) + paper.Tooth(x, y) * .025f));
@@ -81,37 +92,46 @@ namespace Moodglaze.Art.Scenes
             c.Grain(.025f, seed);
         }
 
-        static void Stars(Canvas c, Random r, Noise n, float shore, float mx, float my, float mr, float u)
+        static void Stars(Canvas c, Random r, Noise n, float shore, float mx, float my, float mr, float u, Live? live)
         {
             int W = c.W;
             var dots = new Mask(W, c.H);
+            var list = new List<float[]>();
+            var big = new List<float[]>();
+            if (live != null) { live.Info["stars"] = list; live.Info["sparkles"] = big; }
             int count = (int)(W * shore / (2600 * u * u));
             for (int i = 0; i < count; i++)
             {
                 float x = r.Range(0, W), y = MathF.Pow(r.F(), 1.3f) * shore * .85f;
                 if (MathF.Abs(x - mx) < mr * 1.6f && MathF.Abs(y - my) < mr * 1.6f) continue;
-                dots.Disc(x, y, r.Range(.9f, 2.3f) * u, .8f * u, r.Range(.45f, 1));
+                float sr = r.Range(.9f, 2.3f) * u, sa = r.Range(.45f, 1);
+                dots.Disc(x, y, sr, .8f * u, sa);
+                list.Add(new[] { x, y, sr, sa });
             }
             c.Paint(dots, Cream, .9f);
 
             var sparkles = new Mask(W, c.H);
-            int big = r.Next(6, 11);
-            for (int i = 0; i < big; i++)
+            int bigCount = r.Next(6, 11);
+            for (int i = 0; i < bigCount; i++)
             {
                 float x = r.Range(0, W), y = r.Range(.04f, .45f) * shore;
                 if (MathF.Abs(x - mx) < mr * 2.5f && MathF.Abs(y - my) < mr * 2.5f) continue;
                 float s = r.Range(6, 12) * u, w = s * .18f;
+                big.Add(new[] { x, y, s });
                 sparkles.Polygon(Pts.Of((x, y - s), (x + w, y - w), (x + s, y), (x + w, y + w), (x, y + s), (x - w, y + w), (x - s, y), (x - w, y - w)));
             }
             c.Paint(sparkles, Cream);
         }
 
-        static void Clouds(Canvas c, Random r, Noise n, float mx, float my, float mr, float shore, float u)
+        static void Clouds(Canvas c, Random r, Noise n, float mx, float my, float mr, float shore, float u, Live? live)
         {
             int W = c.W, H = c.H;
             int count = r.Next(2, 4);
+            var list = new List<Dictionary<string, object>>();
+            if (live != null) live.Info["clouds"] = list;
             for (int k = 0; k < count; k++)
             {
+                var puffList = new List<float[]>();
                 float cx = r.Range(.05f, .95f) * W;
                 float cy = r.Range(.16f, .48f) * shore;
                 if (MathF.Abs(cy - my) < mr * 1.2f) cy += mr * 2.2f;
@@ -120,6 +140,7 @@ namespace Moodglaze.Art.Scenes
                 var rim = new Mask(W, H);
                 int puffs = r.Next(6, 10);
                 float bandH = 22 * u;
+                list.Add(new Dictionary<string, object> { ["x"] = cx, ["y"] = cy, ["len"] = len, ["band"] = bandH, ["puffs"] = puffList });
                 body.Ellipse(cx, cy, len / 2 + 10 * u, bandH, u);
                 rim.Ellipse(cx, cy - 3.5f * u, len / 2 + 10 * u, bandH, u);
                 for (int i = 0; i < puffs; i++)
@@ -129,6 +150,7 @@ namespace Moodglaze.Art.Scenes
                     float pr = (MathF.Sin(t * MathF.PI) * .75f + .35f) * r.Range(32, 52) * u;
                     float py = cy - pr * .45f;
                     body.Disc(px, py, pr, u);
+                    puffList.Add(new[] { px - cx, py - cy, pr });
                     rim.Disc(px, py - 3.5f * u, pr, u);
                 }
                 var flat = new Mask(W, H).Polygon(Pts.Rect(cx - len, cy - 400 * u, len * 2, 400 * u));
@@ -185,7 +207,7 @@ namespace Moodglaze.Art.Scenes
         }
 
         static void Lake(Canvas c, Random r, Noise n, List<(Mask m, Rgb col)> hills, List<(float x, float y)> lights,
-            float mx, float my, float mr, float shore, float u)
+            float mx, float my, float mr, float shore, float u, Live? live)
         {
             int W = c.W, H = c.H;
             var water = Mask.FromFunc(W, H, (x, y) => y >= shore ? 1 : 0);
@@ -228,7 +250,8 @@ namespace Moodglaze.Art.Scenes
                 float len = r.Range(.4f, 1.3f) * spread;
                 path.Line(x - len / 2, y, x + len / 2, y, r.Range(1.6f, 3.4f) * u * (1 + t));
             }
-            c.Paint(path, Cream, .68f);
+            if (live != null) live.Animated(c, () => c.Paint(path, Cream, .68f));
+            else c.Paint(path, Cream, .68f);
 
             // window light wobbling straight down
             var glints = new Mask(W, H);
@@ -243,10 +266,11 @@ namespace Moodglaze.Art.Scenes
                     glints.Line(x - len / 2, y, x + len / 2, y, 1.8f * u, 1 - k * .2f);
                 }
             }
-            c.Paint(glints, Amber, .8f);
+            if (live != null) live.Animated(c, () => c.Paint(glints, Amber, .8f));
+            else c.Paint(glints, Amber, .8f);
         }
 
-        static void NearShore(Canvas c, Random r, Noise n, float u)
+        static void NearShore(Canvas c, Random r, Noise n, float u, Live? live, float shore)
         {
             int W = c.W, H = c.H;
             var hn = new Noise(r.Next());
@@ -273,8 +297,10 @@ namespace Moodglaze.Art.Scenes
                 }
             }
             Gouache.Shape(c, bank, Hex("#0F1430"), n, 1.4f);
+            if (live != null) live.Masks["water"] = Mask.FromFunc(W, H, (x, y) => y >= shore + 2 * u ? 1 - bank.A[y * W + x] : 0);
 
             var reeds = new Mask(W, H);
+            var sway = live != null ? new Mask(W, H) : null;
             int rc = (int)(W / (9 * u));
             for (int i = 0; i < rc; i++)
             {
@@ -282,10 +308,17 @@ namespace Moodglaze.Art.Scenes
                 if (hn.At(x / (180 * u)) < -.1f) continue;
                 float y = Skyline.At(top, x) + 6 * u;
                 float h = r.Range(20, 70) * u, lean = r.Range(-.2f, .2f) * h;
-                reeds.Stroke(Pts.Quad((x, y), (x + lean * .3f, y - h * .6f), (x + lean, y - h), 6), 2.4f * u, .6f * u);
-                if (r.Chance(.12f)) reeds.Ellipse(x + lean, y - h - 4 * u, 2.4f * u, 7 * u, u);
+                var pts = Pts.Quad((x, y), (x + lean * .3f, y - h * .6f), (x + lean, y - h), 6);
+                reeds.Stroke(pts, 2.4f * u, .6f * u);
+                sway?.StrokeRamp(pts, 2.4f * u, .6f * u, 0, h / (70 * u));
+                if (r.Chance(.12f))
+                {
+                    reeds.Ellipse(x + lean, y - h - 4 * u, 2.4f * u, 7 * u, u);
+                    sway?.Ellipse(x + lean, y - h - 4 * u, 3.4f * u, 8 * u, u, h / (70 * u));
+                }
             }
-            c.Paint(reeds, Hex("#0F1430"));
+            Live.Moving(live, c, () => c.Paint(reeds, Hex("#0F1430")));
+            if (live != null) live.Sprites["reeds"] = (reeds, sway, false);
         }
     }
 }

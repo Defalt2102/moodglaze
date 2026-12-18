@@ -11,7 +11,7 @@ namespace Moodglaze.Art.Scenes
     /// </summary>
     static class GoldenHour
     {
-        public static void Paint(Canvas c, int seed)
+        public static void Paint(Canvas c, int seed, Live? live = null)
         {
             var r = new Random(seed * 7919 + 1);
             var n = new Noise(seed);
@@ -34,14 +34,28 @@ namespace Moodglaze.Art.Scenes
             c.Glow(sx, sy, 1100 * u, gold, .3f, 2.6f);
             c.Glow(sx, sy, 260 * u, Hex("#FFEFC8"), .45f, 2.4f);
 
-            Clouds(c, n, sx, horizon, u);
-            Rays(c, n, sx, sy, horizon, u);
+            Live.Animated(live, c, () => Clouds(c, n, sx, horizon, u));
+            Live.Animated(live, c, () => Rays(c, n, sx, sy, horizon, u));
 
             var sun = new Mask(W, H).Disc(sx, sy, sr, 1.6f * u);
             c.Paint(sun, Hex("#FFFAEE"));
             c.Glow(sx, sy, sr * 1.9f, Hex("#FFF4DA"), .55f, 1.4f);
 
-            Birds(c, r, sx, sy, horizon, u);
+            Live.Animated(live, c, () => Birds(c, r, sx, sy, horizon, u));
+            var land = live != null ? new Mask(W, H) : null;
+            if (live != null)
+            {
+                live.Info["sun"] = new[] { sx, sy, sr };
+                live.Info["horizon"] = horizon;
+                live.Info["clouds"] = new Dictionary<string, object>
+                {
+                    ["shadow"] = "#B67C86", ["lit"] = "#FFD49C", ["top"] = H * .04f, ["bottom"] = horizon - 50 * u,
+                    ["scale"] = 760 * u, ["streak"] = 36 * u, ["cover"] = .85f,
+                };
+                live.Info["birds"] = new Dictionary<string, object> { ["color"] = "#6E4A45", ["y0"] = horizon - 340 * u, ["y1"] = horizon - 160 * u, ["size"] = 7 * u };
+                live.Info["rays"] = "#FFE9C2";
+                live.Info["motes"] = "#FFE6B0";
+            }
 
             // fields, far to near
             var cols = new[] { Hex("#D3A194"), Hex("#C99572"), Hex("#C2915A"), Hex("#8E7444"), Hex("#4B3B26") };
@@ -84,6 +98,7 @@ namespace Moodglaze.Art.Scenes
                 }
 
                 PaintField(c, top, cols[i], haze, gold, sx, sy, t, n, u, i);
+                land?.Union(new Mask(W, H).Band(top)).Union(treeMask);
                 if (trees.Count > 0 || i == 1)
                     PaintTrees(c, treeMask, Lerp(Hex("#4C4A2C"), haze, (1 - t) * (1 - t) * .45f), gold, sx, sy, u);
 
@@ -100,7 +115,8 @@ namespace Moodglaze.Art.Scenes
                 }
             }
 
-            Grass(c, r, n, sx, u);
+            if (land != null) live!.Masks["land"] = land;
+            Live.Moving(live, c, () => Grass(c, r, n, sx, u, live));
 
             c.Bloom(.8f, 34 * u, .4f, Hex("#FFE4B8"));
             Brushwork(c, n, u);
@@ -229,11 +245,12 @@ namespace Moodglaze.Art.Scenes
             });
         }
 
-        static void Grass(Canvas c, Random r, Noise n, float sx, float u)
+        static void Grass(Canvas c, Random r, Noise n, float sx, float u, Live? live)
         {
             int W = c.W, H = c.H;
             var dark = new Mask(W, H);
             var lit = new Mask(W, H);
+            var sway = live != null ? new Mask(W, H) : null;
             float wind = r.Range(-.3f, .3f);
             int count = (int)(W / (1.8f * u));
             for (int i = 0; i < count; i++)
@@ -251,6 +268,7 @@ namespace Moodglaze.Art.Scenes
                 }
                 float w = r.Range(2.4f, 4.2f) * u;
                 dark.Stroke(pts, w, .5f * u);
+                sway?.StrokeRamp(pts, w, .5f * u, 0, 1);
                 if (r.Chance(.35f))
                 {
                     var tip = pts.GetRange(4, 5);
@@ -276,9 +294,12 @@ namespace Moodglaze.Art.Scenes
                     float x = r.Range(0, W), y = H - r.Range(8, 85) * u;
                     float fr = r.Range(1.6f, 3.2f) * u * (1 + (y - (H - 85 * u)) / (85 * u) * .6f);
                     fm.Disc(x, y, fr, u);
+                    sway?.Disc(x, y, fr + u, u, .25f);
                 }
                 c.Paint(fm, col, .9f);
+                if (live != null) dark.Union(fm);
             }
+            if (live != null) live.Sprites["grass"] = (dark.Union(lit), sway, false);
         }
 
         /// <summary>Soft, sideways brush marks through everything, so it reads as paint rather than a render.</summary>

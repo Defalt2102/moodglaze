@@ -20,6 +20,9 @@ namespace Moodglaze.Art.Engine
         /// <summary>One unit is a thousandth of the picture's height; scenes are drawn in these.</summary>
         public float U => H / 1000f;
 
+        /// <summary>While set, painting calls do nothing (see <see cref="Live"/>).</summary>
+        public bool Muted { get; set; }
+
         public Rgb Get(int i) => new(R[i], G[i], B[i]);
         public void Set(int i, Rgb c) { R[i] = c.R; G[i] = c.G; B[i] = c.B; }
 
@@ -86,6 +89,7 @@ namespace Moodglaze.Art.Engine
 
         public void Paint(Mask m, Rgb c, float alpha = 1, Blend mode = Blend.Normal)
         {
+            if (Muted) return;
             Rows(y =>
             {
                 int row = y * W;
@@ -101,6 +105,7 @@ namespace Moodglaze.Art.Engine
 
         public void Paint(Mask m, Func<int, int, Rgb> shader, float alpha = 1, Blend mode = Blend.Normal)
         {
+            if (Muted) return;
             Rows(y =>
             {
                 int row = y * W;
@@ -117,6 +122,7 @@ namespace Moodglaze.Art.Engine
         /// <summary>Lay a transparent watercolour glaze: light is absorbed, nothing gets lighter.</summary>
         public void Glaze(Mask density, Rgb pigment)
         {
+            if (Muted) return;
             float lr = MathF.Log(Math.Max(.02f, pigment.R)), lg = MathF.Log(Math.Max(.02f, pigment.G)), lb = MathF.Log(Math.Max(.02f, pigment.B));
             Rows(y =>
             {
@@ -134,6 +140,7 @@ namespace Moodglaze.Art.Engine
         /// <summary>A soft pool of light.</summary>
         public void Glow(float cx, float cy, float radius, Rgb c, float intensity, float power = 2, Blend mode = Blend.Screen, float squash = 1)
         {
+            if (Muted) return;
             int x0 = Math.Max(0, (int)(cx - radius)), x1 = Math.Min(W - 1, (int)(cx + radius));
             int y0 = Math.Max(0, (int)(cy - radius * squash)), y1 = Math.Min(H - 1, (int)(cy + radius * squash));
             if (x1 < x0 || y1 < y0) return;
