@@ -52,6 +52,7 @@ namespace Moodglaze.UI
         }
 
         public string Name => Mood.Name;
+        public string? Hint => string.IsNullOrWhiteSpace(Mood.Whisper) ? null : Mood.Whisper;
         public ImageSource Image => _image;
 
         public bool IsSelected { get => _isSelected; set => Set(ref _isSelected, value); }
@@ -90,7 +91,7 @@ namespace Moodglaze.UI
             IsPainted = medium != null;
             Tilt = index % 2 == 0 ? -2.2 : 1.8;
             Caption = IsPainted
-                ? (File.Exists(path) ? $"painted by Moodglaze, in {medium}" : $"not painted yet; click to paint it now ({medium})")
+                ? (File.Exists(path) ? $"Made by Moodglaze, in {medium}" : $"Not made yet; click to make it now ({medium})")
                 : System.IO.Path.GetFileName(path);
             if (!File.Exists(path)) return;
             try { Thumb = PaintedArt.Load(path, 180); }

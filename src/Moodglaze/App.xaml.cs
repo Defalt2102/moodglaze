@@ -64,7 +64,7 @@ namespace Moodglaze
             }) { IsBackground = true, Name = "show-listener" };
             listener.Start();
 
-            Resources["GrainBrush"] = Grain.Brush(.55, 180);
+            UI.Theme.Apply();
 
             _engine = new MoodEngine(SettingsStore.Load());
             _engine.Live = _live = new LiveDesktop(_engine.Settings);

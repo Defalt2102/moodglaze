@@ -52,6 +52,12 @@ namespace Moodglaze.UI
                 e.Handled = true;
             };
             SizeChanged += (_, _) => PlaceNearTray();
+            SourceInitialized += (_, _) => Theme.Backdrop(this);
+            Microsoft.Win32.SystemEvents.UserPreferenceChanged += (_, e) =>
+            {
+                if (e.Category is Microsoft.Win32.UserPreferenceCategory.General or Microsoft.Win32.UserPreferenceCategory.Color)
+                    Dispatcher.BeginInvoke(FollowSystemTheme);
+            };
 
             DragEnter += OnDragOver; DragOver += OnDragOver;
             DragLeave += (_, _) => DropVeil.Visibility = Visibility.Collapsed;
@@ -65,16 +71,18 @@ namespace Moodglaze.UI
 
         public void Present()
         {
+            FollowSystemTheme();
             ShowMainPage();
             Refresh();
             _tucking = false;
-            Opacity = 0;
+            Root.BeginAnimation(OpacityProperty, null);
+            Root.Opacity = 0;
             Show();
             PlaceNearTray();
             Activate();
 
-            BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(170)));
-            var rise = new DoubleAnimation(14, 0, TimeSpan.FromMilliseconds(260))
+            Root.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(150)));
+            var rise = new DoubleAnimation(18, 0, TimeSpan.FromMilliseconds(280))
             { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
             Slide.BeginAnimation(TranslateTransform.YProperty, rise);
         }
@@ -84,7 +92,7 @@ namespace Moodglaze.UI
             if (!IsVisible || _tucking) return;
             _tucking = true;
             Tucked?.Invoke();
-            var fade = new DoubleAnimation(Opacity, 0, TimeSpan.FromMilliseconds(120));
+            var fade = new DoubleAnimation(Root.Opacity, 0, TimeSpan.FromMilliseconds(90));
             fade.Completed += (_, _) =>
             {
                 if (!_tucking) return; // reopened mid-fade
@@ -92,7 +100,15 @@ namespace Moodglaze.UI
                 DropVeil.Visibility = Visibility.Collapsed;
                 _tucking = false;
             };
-            BeginAnimation(OpacityProperty, fade);
+            Root.BeginAnimation(OpacityProperty, fade);
+        }
+
+        /// <summary>The menu wears Windows' own light or dark mode, which a mood may just have changed.</summary>
+        void FollowSystemTheme()
+        {
+            bool was = Theme.Dark;
+            Theme.Apply();
+            if (was != Theme.Dark || IsVisible) Theme.Backdrop(this);
         }
 
         void PlaceNearTray()
@@ -100,12 +116,12 @@ namespace Moodglaze.UI
             if (!IsVisible) return;
             var wa = SystemParameters.WorkArea;
             var screen = new Rect(0, 0, SystemParameters.PrimaryScreenWidth, SystemParameters.PrimaryScreenHeight);
-            const double tuck = 10; // the window's own margin holds the shadow; let it overlap the edge a little
+            const double gap = 12; // like Windows' own flyouts, a little off the taskbar and the screen edge
 
             bool taskbarTop = wa.Top > screen.Top;
             bool taskbarLeft = wa.Left > screen.Left;
-            Left = taskbarLeft ? wa.Left - tuck : wa.Right - ActualWidth + tuck;
-            Top = taskbarTop ? wa.Top - tuck : wa.Bottom - ActualHeight + tuck;
+            Left = taskbarLeft ? wa.Left + gap : wa.Right - ActualWidth - gap;
+            Top = taskbarTop ? wa.Top + gap : wa.Bottom - ActualHeight - gap;
         }
 
         // ------------------------------------------------------------ the page
@@ -121,25 +137,21 @@ namespace Moodglaze.UI
         void Refresh()
         {
             var mood = _engine.Current;
-            var now = DateTime.Now;
-            DateText.Text = $"{now.ToString("dddd", CultureInfo.InvariantCulture).ToLowerInvariant()}, the {Ordinal(now.Day)}";
 
             foreach (var s in _stamps.OfType<StampVM>()) s.IsSelected = s.Mood.Id == mood?.Id;
             SetAccent(mood?.AccentColor ?? DefaultAccent);
 
-            if (_busy) NowText.Text = "settling in…";
+            if (_busy) NowText.Text = "Applying…";
             else if (mood == null)
                 NowText.Text = _engine.Settings.Original == null
-                    ? "pick a stamp and your desktop will follow along."
-                    : "nothing chosen right now.";
+                    ? "Pick a mood and your desktop follows."
+                    : "No mood chosen.";
             else
-                NowText.Text = string.IsNullOrWhiteSpace(mood.Whisper)
-                    ? $"right now: {mood.Name}."
-                    : $"right now: {mood.Name} — {mood.Whisper}.";
+                NowText.Text = string.IsNullOrWhiteSpace(mood.Whisper) ? mood.Name : $"{mood.Name} · {Capital(mood.Whisper)}";
             if (!_busy && mood != null && _engine.Painting)
-                NowText.Text += $" (painting a picture for it, in {PaintedArt.Medium(mood)}…)";
+                NowText.Text = $"Making a picture for {mood.Name}, in {PaintedArt.Medium(mood)}…";
             else if (!_busy && mood != null && _engine.PreparingLive)
-                NowText.Text += " (painting its live layers; a minute or so…)";
+                NowText.Text = $"Preparing {mood.Name}'s live scene (a minute or so)…";
 
             RestoreButton.IsEnabled = _engine.Settings.Original != null;
             RefreshPile();
@@ -150,10 +162,10 @@ namespace Moodglaze.UI
         void RefreshUpdateNote()
         {
             UpdateNote.Visibility = _updater.Ready != null ? Visibility.Visible : Visibility.Collapsed;
-            UpdateNoteText.Text = $"a fresher Moodglaze ({_updater.ReadyVersion}) is ready";
+            UpdateNoteText.Text = $"Moodglaze {_updater.ReadyVersion} is ready";
             VersionText.Text = $"Moodglaze {_updater.CurrentVersion}";
             CheckUpdatesButton.Visibility = _updater.CanUpdate ? Visibility.Visible : Visibility.Collapsed;
-            if (!_updater.CanUpdate) VersionText.Text += " (a loose copy, so it can't update itself)";
+            if (!_updater.CanUpdate) VersionText.Text += " (portable copy, updates itself only when installed)";
         }
 
         void ApplyUpdate_Click(object sender, RoutedEventArgs e) => _updater.ApplyAndRestart();
@@ -161,9 +173,9 @@ namespace Moodglaze.UI
         async void CheckUpdates_Click(object sender, RoutedEventArgs e)
         {
             CheckUpdatesButton.IsEnabled = false;
-            CheckUpdatesButton.Content = "looking…";
+            CheckUpdatesButton.Content = "Checking…";
             bool found = await _updater.CheckAsync();
-            CheckUpdatesButton.Content = found ? "one is waiting above" : "you're up to date";
+            CheckUpdatesButton.Content = found ? "Update ready, see the moods page" : "You're up to date";
             CheckUpdatesButton.IsEnabled = true;
             RefreshUpdateNote();
         }
@@ -173,7 +185,9 @@ namespace Moodglaze.UI
             var brush = new SolidColorBrush(c);
             brush.Freeze();
             Resources["MoodAccent"] = brush;
-            Tape.Background = brush;
+            var on = new SolidColorBrush(Theme.OnColour(c));
+            on.Freeze();
+            Resources["OnAccent"] = on;
         }
 
         void RefreshPile()
@@ -203,9 +217,15 @@ namespace Moodglaze.UI
             foreach (var p in pics) _pile.Add(new PictureVM(p, i++));
 
             string yours = pics.Count switch { 0 => "", 1 => "one of yours", _ => $"{pics.Count} of yours" };
-            PileCount.Text = painted ? (pics.Count == 0 ? "its painting" : "its painting, " + yours) : yours.Replace("of yours", "tucked in");
+            PileCount.Text = (painted, pics.Count) switch
+            {
+                (true, 0) => "Moodglaze's picture",
+                (true, _) => "Moodglaze's + " + yours,
+                (false, 0) => "",
+                _ => pics.Count == 1 ? "1 picture" : $"{pics.Count} pictures",
+            };
             PileEmpty.Visibility = !painted && pics.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            PileEmpty.Text = "none yet, so the desktop rests in a plain wash of this mood's colour. drop some pictures here.";
+            PileEmpty.Text = "No pictures yet, so the desktop shows a plain wash of this mood's colour. Drop some here.";
             bool live = _engine.LiveWanted(mood);
             NextButton.IsEnabled = _engine.Rotation(mood).Count > 1 && _engine.Settings.ChangeWallpaper && !live;
 
@@ -214,10 +234,10 @@ namespace Moodglaze.UI
             bool canLive = LiveDesktop.Available;
             OptLive.IsChecked = canLive && _engine.Settings.PrefsFor(mood.Id).Live;
             OptLive.IsEnabled = canLive && _engine.Settings.ChangeWallpaper;
-            if (!canLive) OptLive.Content = "let the painting move (needs Microsoft Edge WebView2)";
+            if (!canLive) OptLiveText.Text = "Live scene (needs Microsoft Edge WebView2)";
             IntervalRow.IsEnabled = !live;
             IntervalRow.Opacity = live ? .45 : 1;
-            IntervalRow.ToolTip = live ? "a live scene stays put; untick it to turn pictures over again" : null;
+            IntervalRow.ToolTip = live ? "A live scene stays put; turn it off to change pictures again" : null;
             int minutes = _engine.Settings.PrefsFor(mood.Id).IntervalMinutes;
             (minutes switch { 15 => Every15, 60 => Every60, 1440 => Every1440, 0 => Every0, _ => Every60 }).IsChecked = true;
             _loadingOptions = false;
@@ -237,8 +257,7 @@ namespace Moodglaze.UI
             _loadingOptions = false;
         }
 
-        static string Ordinal(int d) =>
-            d + ((d % 100) is 11 or 12 or 13 ? "th" : (d % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
+        static string Capital(string s) => s.Length == 0 ? s : char.ToUpper(s[0], CultureInfo.CurrentCulture) + s[1..];
 
         // ------------------------------------------------------------ choosing a mood
 
@@ -248,9 +267,9 @@ namespace Moodglaze.UI
             _busy = true;
             foreach (var s in _stamps.OfType<StampVM>()) s.IsSelected = s == vm;
             SetAccent(vm.Mood.AccentColor);
-            NowText.Text = "settling in…";
+            NowText.Text = "Applying…";
             try { await _engine.ApplyAsync(vm.Mood); }
-            catch (Exception ex) { NowText.Text = "hm, Windows wouldn't let me change that: " + ex.Message; }
+            catch (Exception ex) { NowText.Text = "Windows wouldn't allow that change: " + ex.Message; }
             finally { _busy = false; }
             Refresh();
         }
@@ -268,11 +287,11 @@ namespace Moodglaze.UI
         {
             if (_busy) return;
             _busy = true;
-            NowText.Text = "putting things back…";
+            NowText.Text = "Restoring…";
             try { await _engine.RestoreOriginalAsync(); }
             finally { _busy = false; }
             Refresh();
-            NowText.Text = "back to your usual look. pick a stamp whenever you like.";
+            NowText.Text = "Back to your usual look. Pick a mood whenever you like.";
         }
 
         async void Next_Click(object sender, RoutedEventArgs e) => await _engine.NextPictureAsync();
@@ -285,7 +304,7 @@ namespace Moodglaze.UI
         {
             var dlg = new Microsoft.Win32.OpenFileDialog
             {
-                Title = "Tuck some pictures into this mood",
+                Title = "Add pictures to this mood",
                 Multiselect = true,
                 Filter = "Pictures|*.jpg;*.jpeg;*.png;*.bmp;*.jfif;*.gif;*.tif;*.tiff",
             };
@@ -363,7 +382,7 @@ namespace Moodglaze.UI
             e.Effects = ok ? DragDropEffects.Copy : DragDropEffects.None;
             if (ok)
             {
-                DropVeilMood.Text = $"into {_engine.Current!.Name}";
+                DropVeilMood.Text = $"to {_engine.Current!.Name}";
                 DropVeil.Visibility = Visibility.Visible;
             }
             e.Handled = true;
@@ -379,9 +398,10 @@ namespace Moodglaze.UI
 
         void Settings_Click(object sender, RoutedEventArgs e)
         {
-            bool open = LittleSettings.Visibility != Visibility.Visible;
-            LittleSettings.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-            SettingsButton.Content = open ? "fold settings away" : "little settings";
+            bool open = SettingsPage.Visibility != Visibility.Visible;
+            SettingsPage.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+            MainPage.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
+            if (!open) CheckUpdatesButton.Content = "Check for updates";
         }
 
         async void Option_Click(object sender, RoutedEventArgs e)
@@ -425,8 +445,8 @@ namespace Moodglaze.UI
         {
             _editing = existing;
             _deleteArmed = false;
-            MakerDelete.Content = "let this mood go";
-            MakerTitle.Text = existing == null ? "a mood of your own" : "tweaking a mood";
+            MakerDelete.Content = "Delete";
+            MakerTitle.Text = existing == null ? "New mood" : "Edit mood";
             MakerDelete.Visibility = existing == null ? Visibility.Collapsed : Visibility.Visible;
 
             _loadingOptions = true;
@@ -442,6 +462,7 @@ namespace Moodglaze.UI
             UpdateMakerPreview();
 
             MainPage.Visibility = Visibility.Collapsed;
+            SettingsPage.Visibility = Visibility.Collapsed;
             MakerPage.Visibility = Visibility.Visible;
             MakerName.Focus();
         }
@@ -449,6 +470,7 @@ namespace Moodglaze.UI
         void ShowMainPage()
         {
             MakerPage.Visibility = Visibility.Collapsed;
+            SettingsPage.Visibility = Visibility.Collapsed;
             MainPage.Visibility = Visibility.Visible;
             SetAccent(_engine.Current?.AccentColor ?? DefaultAccent);
         }
@@ -456,7 +478,7 @@ namespace Moodglaze.UI
         Mood MakerMood() => new()
         {
             Id = _editing?.Id ?? "preview",
-            Name = string.IsNullOrWhiteSpace(MakerName.Text) ? "untitled" : MakerName.Text.Trim(),
+            Name = string.IsNullOrWhiteSpace(MakerName.Text) ? "Untitled" : MakerName.Text.Trim(),
             Whisper = MakerWhisper.Text.Trim(),
             Dark = MakerDim.IsChecked == true,
             Accent = _makerAccent,
@@ -487,10 +509,10 @@ namespace Moodglaze.UI
 
             var any = new Button
             {
-                Style = (Style)FindResource("EmptySpot"),
-                Width = 22, Height = 22, Margin = new Thickness(6, 3, 3, 3),
-                ToolTip = "mix any colour",
-                Content = new TextBlock { Text = "…", FontFamily = (FontFamily)FindResource("Hand"), FontSize = 16, Margin = new Thickness(0, -6, 0, 0) },
+                Style = (Style)FindResource("AddSpot"),
+                Width = 26, Height = 26, Margin = new Thickness(0, 0, 6, 6),
+                ToolTip = "Any colour",
+                Content = new TextBlock { Text = "\uE710", Style = (Style)FindResource("Glyph"), FontSize = 10 },
             };
             any.Click += (_, _) => PickAnyColour();
             SwatchPanel.Children.Add(any);
@@ -524,8 +546,8 @@ namespace Moodglaze.UI
             ScenePanel.Children.Clear();
             var labels = new Dictionary<SceneKind, string>
             {
-                [SceneKind.Rain] = "rain", [SceneKind.Golden] = "golden hills", [SceneKind.Forest] = "misty pines",
-                [SceneKind.Night] = "moonlit lake", [SceneKind.Snow] = "snowfall", [SceneKind.Seaside] = "seaside",
+                [SceneKind.Rain] = "Rain", [SceneKind.Golden] = "Golden hills", [SceneKind.Forest] = "Forest",
+                [SceneKind.Night] = "Moonlit lake", [SceneKind.Snow] = "Snowfall", [SceneKind.Seaside] = "Seaside",
             };
             foreach (SceneKind kind in Enum.GetValues(typeof(SceneKind)))
             {
@@ -536,7 +558,7 @@ namespace Moodglaze.UI
                     GroupName = "scene",
                     IsChecked = kind == _makerScene,
                     ToolTip = labels[kind],
-                    Content = new Image { Width = 56, Height = 48, Stretch = Stretch.UniformToFill, Source = Art.StampPainter.Paint(m, 112, 96, 7) },
+                    Content = new Image { Width = 58, Height = 44, Stretch = Stretch.UniformToFill, Source = Art.StampPainter.Paint(m, 112, 96, 7) },
                 };
                 var k = kind;
                 rb.Checked += (_, _) => { _makerScene = k; UpdateMakerPreview(); };
@@ -547,7 +569,7 @@ namespace Moodglaze.UI
         void UpdateMakerPreview()
         {
             var m = MakerMood();
-            MakerPreview.Source = StampVM.Paint(m);
+            MakerPreview.ImageSource = StampVM.Paint(m);
             MakerPreviewName.Text = m.Name;
             SetAccent(m.AccentColor);
         }
@@ -555,7 +577,7 @@ namespace Moodglaze.UI
         void Maker_Changed(object sender, RoutedEventArgs e)
         {
             if (_loadingOptions || MakerPreview == null) return;
-            if (sender == MakerName) { MakerPreviewName.Text = string.IsNullOrWhiteSpace(MakerName.Text) ? "untitled" : MakerName.Text.Trim(); return; }
+            if (sender == MakerName) { MakerPreviewName.Text = string.IsNullOrWhiteSpace(MakerName.Text) ? "Untitled" : MakerName.Text.Trim(); return; }
             UpdateMakerPreview();
         }
 
@@ -606,7 +628,7 @@ namespace Moodglaze.UI
             if (!_deleteArmed)
             {
                 _deleteArmed = true;
-                MakerDelete.Content = "really? its pictures go to the Recycle Bin";
+                MakerDelete.Content = "Click again to delete (its pictures go to the Recycle Bin)";
                 return;
             }
 

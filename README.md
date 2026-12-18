@@ -2,18 +2,20 @@
 
 *Pick a mood, and your desktop follows.*
 
-Moodglaze lives in the system tray as a little arched window. Click the icon and a sheet
-of paper slides up from the corner, holding your moods as **postage stamps**. Pick one and
+Moodglaze lives in the system tray as a little arched window. Click the icon and a small
+flyout rises from the corner, like Windows' own, on Mica glass, holding your moods as a
+**grid of picture cards**. Pick one and
 Windows takes on that mood: wallpaper, light or dark mode, accent colour and taskbar tint,
 with Windows' transparency effects on so the taskbar and Start show the painting through frosted glass.
-A small inked postmark marks the mood you're in.
+A tick and an outline in the mood's colour mark the mood you're in.
+The flyout follows Windows' light or dark mode, so it changes along with the mood.
 
 ## Moods
 
 Six to start with: **Rainy Window, Golden Hour, Forest Hush, Midnight Tea, Snowed In,
-Slow Sunday**. The dashed stamp at the end, *a mood of your own*, opens the mood maker:
-a name, a few words about it, bright or dim, a colour (or *…* for any colour), and a little
-picture for its stamp. Right-click one of your own stamps to tweak it or let it go.
+Slow Sunday**. The dashed *New mood* card at the end opens the mood maker:
+a name, a few words about it, light or dark, a colour (or *+* for any colour), and a scene
+for its card. Right-click one of your own moods to edit or delete it.
 
 ## Paintings
 
@@ -41,32 +43,32 @@ The first time, Moodglaze paints the scene again as layers it can move (a minute
 - The still painting stays your real wallpaper underneath, so the lock screen and anything
   that reads the wallpaper still see it, and closing Moodglaze leaves the desktop looking the same.
 - A scene rests (holds still, using almost nothing) while a window fills its screen,
-  in full-screen games, while the PC is locked, and, if *let live scenes rest while on battery*
-  is ticked in little settings, while you're unplugged.
+  in full-screen games, while the PC is locked, and, if *Pause live scenes on battery*
+  is on in Settings, while you're unplugged.
 - A live mood doesn't turn its pictures over. Clicking one of your own pictures in the pile
   shows it and turns the live scene off for that mood.
 - Live scenes need Microsoft Edge WebView2, which comes with Windows 10 and 11.
 
 ## Your pictures
 
-Each mood has its own pile of wallpapers. Click *tuck one in*, or just drop picture files
+Each mood has its own set of wallpapers. Click the dashed *+*, or just drop picture files
 onto the window. Moodglaze copies them into `%AppData%\Moodglaze\pictures\<mood>`, so
 moving the originals later does no harm.
 
-- Click a picture in the pile to show it right away.
+- Click a picture to show it right away.
 - Choose how often the pictures change: every **15 min · hour · day · never**.
 - The **×** on a picture sends it to the Recycle Bin. Nothing is ever deleted outright.
-- Untick *mix in Moodglaze's own painting* to keep a mood to your pictures alone.
+- Turn off *Include Moodglaze's own picture* to keep a mood to your pictures alone.
 - A mood with no pictures at all uses a plain wash of its own colour.
 
-## Little settings
+## Settings (the gear)
 
 - Choose which parts of Windows a mood may change: wallpaper, light/dark mode,
   accent colour, taskbar tint.
-- *wake up with Windows* starts Moodglaze quietly when you log in.
-- *let live scenes rest while on battery* (on to start with).
-- **back to my usual look** puts everything back as it was before your first mood:
-  wallpaper, colours and light/dark mode.
+- *Start with Windows* starts Moodglaze quietly when you log in.
+- *Pause live scenes on battery* (on to start with).
+- **My usual look** (at the bottom of the moods page) puts everything back as it was before
+  your first mood: wallpaper, colours and light/dark mode.
 
 ## Installing
 
@@ -77,7 +79,7 @@ the .NET 8 Desktop Runtime if it's missing, and adds a Start-menu entry.
 
 Installed copies **update themselves**. Moodglaze checks GitHub shortly after it starts and
 again every 12 hours, and downloads new versions quietly in the background. A note on the
-mood sheet then says a fresher version is ready: click *tuck it in* to install it. If you
+flyout then says the new version is ready: click *Restart* to install it. If you
 just quit instead, it installs on its own.
 
 Uninstalling (Settings → Apps) puts your original wallpaper and colours back.
@@ -119,8 +121,8 @@ in Visual Studio or Rider.
 | `src/Moodglaze.Art/` | The painting engine (no WPF): canvas, masks, watercolour, gouache, cut paper, and the six scenes |
 | `src/Moodglaze/Art/StampPainter.cs` | The quick stamp vignettes shown until a stamp's painting is ready |
 | `tools/ArtPreview/` | Renders the scenes to PNG files, to look at them without Windows; add `live` as a sixth argument to export live layers you can open with `src/Moodglaze/Live/index.html?layers=…` |
-| `src/Moodglaze/UI/Paper.xaml` | The look: paper, ink, hand-drawn checkboxes, circled choices, perforated stamps |
-| `src/Moodglaze/UI/MoodWindow.xaml` | The tray sheet and the mood maker |
+| `src/Moodglaze/UI/Theme.xaml`, `Theme.cs` | The look: Windows 11 light/dark palettes, Mica, toggles, segmented choices, mood cards |
+| `src/Moodglaze/UI/MoodWindow.xaml` | The tray flyout: moods, settings and the mood maker |
 
 ## Fonts
 
