@@ -63,7 +63,12 @@ namespace Moodglaze.Core
 
         static List<Forms.Screen> Screens() => Forms.Screen.AllScreens.Where(s => s.Bounds.Width >= 320 && s.Bounds.Height >= 240).ToList();
 
-        /// <summary>Paints whatever layers are missing, then plays the mood's scene on every screen.</summary>
+        /// <summary>
+        /// Paints whatever layers are missing, then plays the mood's scene on every screen. When pages are
+        /// already on the desktop, the new scene fades in over the old one in the same page (the old scene's
+        /// GPU memory is let go of as it fades), and while the layers are painted, the mood's still painting
+        /// stands in.
+        /// </summary>
         public async Task ShowAsync(Mood mood)
         {
             // already playing this very look: nothing to do
@@ -77,9 +82,13 @@ namespace Moodglaze.Core
             if (!Available) { Diagnostics.Log("live scene skipped: WebView2 isn't installed"); return; }
             if (!PaintedArt.EnsureRuntime()) return;
 
-            var sizes = Screens().Select(s => (s.Bounds.Width, s.Bounds.Height)).Distinct().ToList();
+            var screens = Screens();
+            var sizes = screens.Select(s => (s.Bounds.Width, s.Bounds.Height)).Distinct().ToList();
+            bool reuse = InPlace(screens);
             if (sizes.Any(s => !PaintedArt.LiveReady(mood, s.Width, s.Height)))
             {
+                if (reuse && StillUrl(mood) is string still)
+                    foreach (var st in _stages) st.Play($"stage.still({Js(still)})");
                 SetPreparing(true);
                 try
                 {
@@ -92,8 +101,33 @@ namespace Moodglaze.Core
                 finally { if (gen == _generation) SetPreparing(false); }
             }
             PaintedArt.TidyLive(mood, sizes);
-            await BuildAsync(gen);
+            if (InPlace(Screens()))
+            {
+                foreach (var st in _stages) st.Play(SceneScript(mood, st.Bounds));
+                Diagnostics.Log($"live scene swapped to {mood.Id} in place");
+            }
+            else await BuildAsync(gen);
         }
+
+        /// <summary>True when there is a page on every screen, each still in its place on the desktop.</summary>
+        bool InPlace(List<Forms.Screen> screens) =>
+            _spot != null && !_building && _stages.Count == screens.Count &&
+            screens.All(sc => _stages.Any(st => st.Bounds == sc.Bounds)) &&
+            _stages.All(st => st.View != null && DesktopLayer.StillThere(st.Hwnd, _spot));
+
+        static string SceneScript(Mood mood, Rectangle b) =>
+            $"stage.scene({Js(PaintedArt.LiveUrlPath(mood, b.Width, b.Height))})";
+
+        /// <summary>The mood's still painting, as the stage page finds it, if it has been painted.</summary>
+        static string? StillUrl(Mood mood)
+        {
+            var slot = PaintedArt.Slots(mood)[0];
+            if (!File.Exists(slot)) return null;
+            var rel = Path.GetRelativePath(PaintedArt.Root, slot).Split(Path.DirectorySeparatorChar);
+            return "../" + string.Join("/", rel.Select(Uri.EscapeDataString));
+        }
+
+        static string Js(string s) => System.Text.Json.JsonSerializer.Serialize(s);
 
         /// <summary>Stops the scene; the still painting underneath shows again.</summary>
         public void Hide()
@@ -163,18 +197,23 @@ namespace Moodglaze.Core
                     core.SetVirtualHostNameToFolderMapping(HostName, PaintedArt.Root, CoreWebView2HostResourceAccessKind.Allow);
                     core.NavigationCompleted += (_, e) =>
                     {
-                        if (!e.IsSuccess) Diagnostics.Log($"live scene page didn't load: {e.WebErrorStatus}");
+                        if (!e.IsSuccess) { Diagnostics.Log($"live stage page didn't load: {e.WebErrorStatus}"); return; }
+                        stage.Loaded();
                         stage.Paused = null; // tell the fresh page how things stand
                         UpdatePause();
-                        if (!stage.Form.IsDisposed) DesktopLayer.Show(stage.Hwnd);
+                    };
+                    core.WebMessageReceived += (_, e) =>
+                    {
+                        // the page has something to show: only now does the window appear, so it never flashes empty
+                        if (e.TryGetWebMessageAsString() == "shown" && !stage.Form.IsDisposed) DesktopLayer.Show(stage.Hwnd);
                     };
                     core.ProcessFailed += (_, e) =>
                     {
                         Diagnostics.Log($"live scene browser stopped: {e.ProcessFailedKind}");
                         ScheduleRebuild(3);
                     };
-                    var layers = PaintedArt.LiveUrlPath(mood, b.Width, b.Height);
-                    core.Navigate($"https://{HostName}/runtime/index.html?layers={Uri.EscapeDataString(layers)}");
+                    stage.Play(SceneScript(mood, b));
+                    core.Navigate($"https://{HostName}/runtime/stage.html");
                 }
                 Diagnostics.Log($"live scene playing on {_stages.Count} screen(s)");
             }
@@ -227,12 +266,20 @@ namespace Moodglaze.Core
             var power = Forms.SystemInformation.PowerStatus;
             bool battery = _settings.PauseOnBattery && power.PowerLineStatus == Forms.PowerLineStatus.Offline;
             bool all = _locked || battery || DesktopLayer.EverythingBusy();
-            foreach (var stage in _stages)
+            var covered = all ? null : DesktopLayer.Covered(_stages.Select(s => s.Bounds).ToList());
+            for (int i = 0; i < _stages.Count; i++)
             {
-                bool rest = all || DesktopLayer.Covered(stage.Bounds);
+                var stage = _stages[i];
+                bool rest = all || covered![i];
                 if (stage.Paused == rest || stage.View == null) continue;
                 stage.Paused = rest;
-                try { _ = stage.View.CoreWebView2.ExecuteScriptAsync($"window.moodglaze && window.moodglaze.pause({(rest ? "true" : "false")})"); }
+                try
+                {
+                    stage.Run($"stage.pause({(rest ? "true" : "false")})");
+                    // a resting page gives back what memory it can
+                    stage.View.CoreWebView2.MemoryUsageTargetLevel =
+                        rest ? CoreWebView2MemoryUsageTargetLevel.Low : CoreWebView2MemoryUsageTargetLevel.Normal;
+                }
                 catch (Exception) { }
             }
         }
@@ -272,6 +319,27 @@ namespace Moodglaze.Core
             public readonly IntPtr Hwnd;
             public CoreWebView2Controller? View;
             public bool? Paused;
+            bool _loaded;
+            string? _play;
+
+            /// <summary>What the page should show (a stage.scene or stage.still call); sent once the page is there.</summary>
+            public void Play(string script)
+            {
+                _play = script;
+                if (_loaded) Run(script);
+            }
+
+            public void Loaded()
+            {
+                _loaded = true;
+                if (_play != null) Run(_play);
+            }
+
+            public void Run(string script)
+            {
+                if (!_loaded || View == null) return;
+                try { _ = View.CoreWebView2.ExecuteScriptAsync(script); } catch (Exception) { }
+            }
 
             public Stage(Rectangle bounds)
             {

@@ -201,6 +201,13 @@ async function main() {
   }
   // for tests: move time on and draw at once, even while paused
   window.moodglaze.step = (seconds = 0) => { state.time += seconds; draw(); };
+  // let go of the GPU at once when the scene is taken away, instead of whenever the page is collected
+  window.moodglaze.dispose = () => {
+    state.paused = true;
+    for (const t of textures.values()) t.then(x => x.dispose(), () => {});
+    renderer.dispose();
+    renderer.forceContextLoss();
+  };
 
   draw();
   renderer.domElement.style.opacity = '1';

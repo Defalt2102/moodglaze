@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -79,33 +80,39 @@ namespace Moodglaze.Core
 
         // ---------- what's covering which screen ----------
 
-        /// <summary>True if something on this screen fills it: a maximized window, or a full-screen app in front.</summary>
-        public static bool Covered(Rectangle screen)
+        /// <summary>
+        /// For each screen, whether something fills it: a maximized window, or a full-screen app in front.
+        /// One pass over the windows serves every screen.
+        /// </summary>
+        public static bool[] Covered(IReadOnlyList<Rectangle> screens)
         {
-            bool covered = false;
+            var covered = new bool[screens.Count];
+            if (screens.Count == 0) return covered;
             var front = GetForegroundWindow();
             uint ourPid = (uint)Environment.ProcessId;
             EnumWindows((h, _) =>
             {
                 if (!IsWindowVisible(h) || IsIconic(h)) return true;
+                bool zoomed = IsZoomed(h);
+                if (!zoomed && h != front) return true; // cheap checks first: most windows stop here
                 GetWindowThreadProcessId(h, out uint pid);
                 if (pid == ourPid) return true;
                 if (DwmGetWindowAttribute(h, DWMWA_CLOAKED, out int cloaked, sizeof(int)) == 0 && cloaked != 0) return true;
                 var cls = ClassOf(h);
                 if (cls is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd") return true;
-
-                bool zoomed = IsZoomed(h);
-                if (!zoomed && h != front) return true;
                 if (!GetWindowRect(h, out var r)) return true;
                 var mon = MonitorFromWindow(h, MONITOR_DEFAULTTONULL);
                 if (mon == IntPtr.Zero) return true;
                 var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
                 if (!GetMonitorInfo(mon, ref info)) return true;
                 var m = info.rcMonitor;
-                if (m.Left != screen.Left || m.Top != screen.Top || m.Right != screen.Right || m.Bottom != screen.Bottom) return true;
-
                 bool fills = r.Left <= m.Left && r.Top <= m.Top && r.Right >= m.Right && r.Bottom >= m.Bottom;
-                if (zoomed || fills) { covered = true; return false; }
+                if (!zoomed && !fills) return true;
+                for (int i = 0; i < screens.Count; i++)
+                {
+                    var sc = screens[i];
+                    if (m.Left == sc.Left && m.Top == sc.Top && m.Right == sc.Right && m.Bottom == sc.Bottom) covered[i] = true;
+                }
                 return true;
             }, IntPtr.Zero);
             return covered;

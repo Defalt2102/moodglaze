@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Moodglaze live stage</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1a19; }
+  .layer { position: fixed; inset: 0; width: 100vw; height: 100vh; border: 0; opacity: 0; transition: opacity 1.2s ease; object-fit: cover; }
+  .layer.now { transition: none; }
+  .layer.on { opacity: 1; }
+</style>
+</head>
+<body>
+<!--
+  The page the desktop keeps for good. Each scene plays in a frame of its own (index.html); a new one
+  fades in over the old, and the old one is let go of, GPU and all. While a new mood's layers are still
+  being painted, its still painting stands in. The host talks to window.stage and hears back through
+  chrome.webview: "shown" once there is something to see.
+-->
+<script>
+(() => {
+  let current = null, pending = null, paused = false, told = false;
+  const host = window.chrome && window.chrome.webview;
+
+  function release(el) {
+    if (!el) return;
+    try { el.contentWindow && el.contentWindow.moodglaze && el.contentWindow.moodglaze.dispose && el.contentWindow.moodglaze.dispose(); } catch (e) {}
+    el.remove();
+  }
+
+  function bring(el) {
+    if (pending !== el) { release(el); return; }
+    pending = null;
+    const old = current;
+    current = el;
+    if (!old) el.classList.add('now'); // nothing to fade from: the window only shows once this is in
+    requestAnimationFrame(() => el.classList.add('on'));
+    if (el.contentWindow && el.contentWindow.moodglaze) el.contentWindow.moodglaze.pause(paused);
+    if (!told && host) { told = true; host.postMessage('shown'); }
+    if (old) setTimeout(() => release(old), 1300);
+  }
+
+  window.stage = {
+    // a scene: the folder of its layers, relative to this page
+    scene(layers) {
+      release(pending);
+      const f = document.createElement('iframe');
+      f.className = 'layer';
+      pending = f;
+      f.addEventListener('load', async () => {
+        const mg = f.contentWindow && f.contentWindow.moodglaze;
+        if (mg) { mg.pause(true); try { await mg.ready; } catch (e) {} }
+        bring(f);
+      }, { once: true });
+      f.src = 'index.html?layers=' + encodeURIComponent(layers);
+      document.body.appendChild(f);
+    },
+    // a still picture, while the scene for it is being painted
+    still(url) {
+      release(pending);
+      const img = new Image();
+      img.className = 'layer';
+      pending = img;
+      img.onload = img.onerror = () => bring(img);
+      img.src = url;
+      document.body.appendChild(img);
+    },
+    pause(p) {
+      paused = !!p;
+      try { current && current.contentWindow && current.contentWindow.moodglaze && current.contentWindow.moodglaze.pause(paused); } catch (e) {}
+    },
+  };
+})();
+</script>
+</body>
+</html>
