@@ -16,21 +16,35 @@ picture for its stamp. Right-click one of your own stamps to tweak it or let it 
 
 ## Paintings
 
-Every mood comes with six paintings of its own place, each one a little different:
+Every mood comes with a painting of its own place:
 
-| Mood | The place | Painted in |
-|---|---|---|
-| Rainy Window | a town seen through rain on the glass, a mug on the sill | watercolour |
-| Golden Hour | patchwork fields at sundown | oils |
-| Forest Hush | misty fir ridges under a pale sun | cut paper |
-| Midnight Tea | a moonlit lake below a sleeping village | gouache |
-| Snowed In | a cabin with one window lit, under the mountains | oils |
-| Slow Sunday | a peach sky over the sea, a lighthouse and one small sail | watercolour |
+| Mood | The place | Painted in | When it's live |
+|---|---|---|---|
+| Rainy Window | a town seen through rain on the glass, a mug on the sill | watercolour | drops gather and run down the pane, lamps flicker, now and then lightning, steam off the mug |
+| Golden Hour | patchwork fields at sundown | oils | clouds drift, light shafts breathe, dust motes, the grass sways, a flock goes over |
+| Forest Hush | misty fir ridges under a pale sun | cut paper | mist drifts between the ridges, sun rays, fireflies, ferns stir |
+| Midnight Tea | a moonlit lake below a sleeping village | gouache | stars twinkle, clouds pass the moon, the moon path and windows ripple, a shooting star |
+| Snowed In | a cabin with one window lit, under the mountains | oils | snow falls at three depths, chimney smoke, a flickering window |
+| Slow Sunday | a peach sky over the sea, a lighthouse and one small sail | watercolour | waves wash up the sand, the boat bobs, glitter on the water, gulls, the lighthouse blinks |
 
-They are painted on your PC, at your screen's own size, the first time a mood needs them,
-and kept in `%AppData%\Moodglaze\painted`. The first one takes a few seconds; the next is
-painted in the background before it's wanted. Moods of your own get the paintings of the
+Each painting is painted on your PC, at your screen's own size, the first time a mood needs it,
+and kept in `%AppData%\Moodglaze\painted`. That takes a few seconds. Moods of your own get the painting of the
 place you chose for their stamp, tinted toward their colour.
+
+### Live scenes
+
+With *let the painting move* ticked (it is, to start with), the mood's painting comes alive
+behind your desktop icons, drawn with three.js in a small WebView2 page, one scene on each screen.
+The first time, Moodglaze paints the scene again as layers it can move (a minute or so per screen size).
+
+- The still painting stays your real wallpaper underneath, so the lock screen and anything
+  that reads the wallpaper still see it, and closing Moodglaze leaves the desktop looking the same.
+- A scene rests (holds still, using almost nothing) while a window fills its screen,
+  in full-screen games, while the PC is locked, and, if *let live scenes rest while on battery*
+  is ticked in little settings, while you're unplugged.
+- A live mood doesn't turn its pictures over. Clicking one of your own pictures in the pile
+  shows it and turns the live scene off for that mood.
+- Live scenes need Microsoft Edge WebView2, which comes with Windows 10 and 11.
 
 ## Your pictures
 
@@ -41,7 +55,7 @@ moving the originals later does no harm.
 - Click a picture in the pile to show it right away.
 - Choose how often the pictures change: every **15 min · hour · day · never**.
 - The **×** on a picture sends it to the Recycle Bin. Nothing is ever deleted outright.
-- Untick *mix in Moodglaze's own paintings* to keep a mood to your pictures alone.
+- Untick *mix in Moodglaze's own painting* to keep a mood to your pictures alone.
 - A mood with no pictures at all uses a plain wash of its own colour.
 
 ## Little settings
@@ -49,6 +63,7 @@ moving the originals later does no harm.
 - Choose which parts of Windows a mood may change: wallpaper, light/dark mode,
   accent colour, taskbar tint.
 - *wake up with Windows* starts Moodglaze quietly when you log in.
+- *let live scenes rest while on battery* (on to start with).
 - **back to my usual look** puts everything back as it was before your first mood:
   wallpaper, colours and light/dark mode.
 
@@ -96,9 +111,13 @@ in Visual Studio or Rider.
 | `src/Moodglaze/Core/MoodEngine.cs` | Applies moods and rotates wallpapers; *wake up with Windows* |
 | `src/Moodglaze/Core/PictureStore.cs` | Each mood's picture folder |
 | `src/Moodglaze/Core/PaintedArt.cs` | Paints, caches and tidies each mood's wallpapers and stamp miniatures |
+| `src/Moodglaze/Core/PaintedArt.Live.cs` | Paints each mood's live layers per screen size, and copies the live page next to them |
+| `src/Moodglaze/Core/LiveDesktop.cs`, `DesktopLayer.cs` | The live scene host: a WebView2 page per screen behind the icons, and when it rests |
+| `src/Moodglaze/Live/` | The live page: `runtime.js` (three.js set-up), `scenes.js` (one animation per mood), `glsl.js`, and three.js itself (MIT) |
+| `src/Moodglaze.Art/LiveScene.cs` | Exports a scene as layers: the still plate, moving sprites, masks and `scene.json` |
 | `src/Moodglaze.Art/` | The painting engine (no WPF): canvas, masks, watercolour, gouache, cut paper, and the six scenes |
 | `src/Moodglaze/Art/StampPainter.cs` | The quick stamp vignettes shown until a stamp's painting is ready |
-| `tools/ArtPreview/` | Renders the scenes to PNG files, to look at them without Windows |
+| `tools/ArtPreview/` | Renders the scenes to PNG files, to look at them without Windows; add `live` as a sixth argument to export live layers you can open with `src/Moodglaze/Live/index.html?layers=…` |
 | `src/Moodglaze/UI/Paper.xaml` | The look: paper, ink, hand-drawn checkboxes, circled choices, perforated stamps |
 | `src/Moodglaze/UI/MoodWindow.xaml` | The tray sheet and the mood maker |
 
