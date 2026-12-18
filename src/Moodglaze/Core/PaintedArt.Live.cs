@@ -47,7 +47,8 @@ namespace Moodglaze.Core
                     var tmp = dir + ".tmp";
                     if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
                     Directory.CreateDirectory(tmp);
-                    LiveScene.Export(scene, w, h, seed, new LayerWriter(tmp), tint, .3f);
+                    if (Rendered(m)) WriteRenderedScene(m, tmp, w, h, seed, tint);
+                    else LiveScene.Export(scene, w, h, seed, new LayerWriter(tmp), tint, .3f);
                     if (Directory.Exists(dir)) Directory.Delete(dir, true);
                     Directory.Move(tmp, dir);
                     GC.Collect();
@@ -64,6 +65,37 @@ namespace Moodglaze.Core
             {
                 OneAtATime.Release();
             }
+        }
+
+        /// <summary>A rendered scene needs no layers: only what to render, and the still to show until it has.</summary>
+        static void WriteRenderedScene(Mood m, string dir, int w, int h, int seed, Rgb? tint)
+        {
+            var doc = new Dictionary<string, object>
+            {
+                ["version"] = 1, ["scene"] = SceneOf(m).ToString(), ["render"] = "3d",
+                ["w"] = w, ["h"] = h, ["seed"] = seed,
+                ["base"] = "../" + Uri.EscapeDataString(Path.GetFileName(Slots(m)[0])),
+            };
+            if (tint is Rgb t) { doc["tint"] = m.Accent; doc["tintAmount"] = .3; }
+            File.WriteAllText(Path.Combine(dir, "scene.json"), System.Text.Json.JsonSerializer.Serialize(doc));
+        }
+
+        /// <summary>
+        /// A frame of a rendered scene, taken in a browser no one sees, saved as this file.
+        /// False if WebView2 is missing or the render failed; the painter then paints it instead.
+        /// </summary>
+        static async Task<bool> CaptureAsync(Mood m, string file, int w, int h, double atSeconds)
+        {
+            if (!LiveDesktop.Available) return false;
+            var (sw, sh) = ScreenSize();
+            if (!await EnsureLiveAsync(m, sw, sh)) return false;
+            var app = System.Windows.Application.Current;
+            if (app == null) return false;
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            bool ok = await app.Dispatcher.InvokeAsync(() =>
+                SceneCapture.RenderAsync(LiveUrlPath(m, sw, sh), w, h, file, atSeconds)).Task.Unwrap();
+            Diagnostics.Log(ok ? $"rendered {Path.GetFileName(file)}" : $"couldn't render {Path.GetFileName(file)}; painting it instead");
+            return ok;
         }
 
         /// <summary>Removes the mood's live layers made for an older look or for screens no longer here.</summary>

@@ -18,7 +18,13 @@ window.moodglaze = {
 
 async function main() {
   const doc = await fetch(root + 'scene.json').then(r => r.json());
-  document.getElementById('still').src = root + doc.base;
+  if (doc.base) document.getElementById('still').src = root + doc.base;
+
+  // a scene built in 3D rather than painted in layers
+  if (doc.render === '3d') {
+    const { start } = await import('./forest3d.js');
+    return start({ THREE, doc, query, state, fps, resolveReady });
+  }
 
   THREE.ColorManagement.enabled = false;
   const W = doc.w, H = doc.h, U = doc.u;

@@ -39,7 +39,10 @@ namespace Moodglaze.Core
             _ => ArtScene.Seaside,
         };
 
-        public static string Medium(Mood m) => Wallpapers.Medium(SceneOf(m));
+        public static string Medium(Mood m) => Rendered(m) ? "light and mist" : Wallpapers.Medium(SceneOf(m));
+
+        /// <summary>Scenes rendered in 3D in the browser rather than painted: their stills are frames of the render.</summary>
+        public static bool Rendered(Mood m) => SceneOf(m) == ArtScene.Forest;
 
         /// <summary>string.GetHashCode changes every run; paintings must not.</summary>
         public static int StableHash(string s)
@@ -53,9 +56,9 @@ namespace Moodglaze.Core
         }
 
         /// <summary>Everything that changes how a mood is painted; a custom mood repaints when its scene or accent changes.</summary>
-        static string Key(Mood m) => m.IsCustom
+        static string Key(Mood m) => (m.IsCustom
             ? $"v{ArtVersion}-{m.Scene}-{m.Accent.TrimStart('#').ToLowerInvariant()}"
-            : $"v{ArtVersion}";
+            : $"v{ArtVersion}") + (Rendered(m) ? "-3d" : "");
 
         static int Seed(Mood m, int variation) => (StableHash(m.Id) % 100_000) * 16 + variation + 1;
 
@@ -94,6 +97,13 @@ namespace Moodglaze.Core
             var scene = SceneOf(m);
             int seed = Seed(m, variation);
             Rgb? tint = m.IsCustom ? Rgb.Hex(m.Accent) : null;
+
+            if (Rendered(m)) Tidy(m);
+            if (Rendered(m) && await CaptureAsync(m, slot, w, h, 40 + variation * 37))
+            {
+                Painted?.Invoke(slot);
+                return slot;
+            }
 
             await OneAtATime.WaitAsync();
             try
@@ -178,6 +188,8 @@ namespace Moodglaze.Core
             Rgb? tint = m.IsCustom ? Rgb.Hex(m.Accent) : null;
             try
             {
+                if (!File.Exists(path) && Rendered(m))
+                    await CaptureAsync(m, path, StampWidth, StampHeight, 40);
                 return await Task.Run(() =>
                 {
                     if (File.Exists(path)) return Load(path);

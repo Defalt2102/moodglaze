@@ -18,7 +18,7 @@ namespace Moodglaze.Core
     /// </summary>
     public sealed class LiveDesktop : IDisposable
     {
-        const string HostName = "moodglaze.paint";
+        public const string HostName = "moodglaze.paint";
 
         readonly AppSettings _settings;
         readonly DispatcherTimer _watch = new() { Interval = TimeSpan.FromSeconds(1.5) };
@@ -159,11 +159,7 @@ namespace Moodglaze.Core
                 if (_spot == null) { Diagnostics.Log("live scene: no desktop layer yet, will try again"); return; }
                 Diagnostics.Log($"live scene: desktop layer found ({(_spot.Inside24H2 ? "inside Progman, 24H2" : "WorkerW")})");
 
-                _env ??= await CoreWebView2Environment.CreateAsync(null,
-                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Moodglaze", "webview"),
-                    new CoreWebView2EnvironmentOptions(
-                        // the page sits under the icons, which cover it; it must not think it's hidden and stop drawing
-                        "--disable-features=CalculateNativeWinOcclusion --disable-background-timer-throttling"));
+                _env ??= await WebViewEnv.GetAsync();
                 if (gen != _generation) return;
 
                 foreach (var screen in Screens())

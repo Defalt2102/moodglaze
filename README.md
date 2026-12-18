@@ -23,7 +23,7 @@ Every mood comes with a painting of its own place:
 |---|---|---|---|
 | Rainy Window | a town seen through rain on the glass, a mug on the sill | watercolour | drops gather and run down the pane, lamps flicker, now and then lightning, steam off the mug |
 | Golden Hour | patchwork fields at sundown | oils | clouds drift, light shafts breathe, dust motes, the grass sways, a flock goes over |
-| Forest Hush | misty fir ridges under a pale sun | cut paper | mist drifts between the ridges, sun rays, fireflies, ferns stir |
+| Forest Hush | inside an old forest on a green-gold morning | light and mist (rendered in 3D) | the canopy sways, sunbeams shift through the mist, dust drifts, ferns stir |
 | Midnight Tea | a moonlit lake below a sleeping village | gouache | stars twinkle, clouds pass the moon, the moon path and windows ripple, a shooting star |
 | Snowed In | a cabin with one window lit, under the mountains | oils | snow falls at three depths, chimney smoke, a flickering window |
 | Slow Sunday | a peach sky over the sea, a lighthouse and one small sail | watercolour | waves wash up the sand, the boat bobs, glitter on the water, gulls, the lighthouse blinks |
