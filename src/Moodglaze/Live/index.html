@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Moodglaze live scene</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1a19; }
+  #still { position: fixed; inset: 0; z-index: 0; width: 100vw; height: 100vh; object-fit: cover; }
+  canvas { position: fixed; inset: 0; z-index: 1; display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<!-- the still plate shows at once; the canvas fades in over it once the scene is ready -->
+<img id="still" alt="">
+<script type="module" src="runtime.js"></script>
+</body>
+</html>

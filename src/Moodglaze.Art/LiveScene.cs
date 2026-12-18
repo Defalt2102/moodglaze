@@ -133,8 +133,9 @@ namespace Moodglaze.Art
                     int i = (box.y + y) * W + box.x + x, o = (y * box.w + x) * 4;
                     float a = M.Clamp01(shape.A[i]);
                     byte ab = Byte(a);
-                    if (ab == 0) continue;
                     float r = src.R[i], g = src.G[i], b = src.B[i];
+                    // fully clear pixels keep the colour behind them, so smooth scaling doesn't drag in black
+                    if (ab == 0) { px[o] = Byte(plate.B[i]); px[o + 1] = Byte(plate.G[i]); px[o + 2] = Byte(plate.R[i]); continue; }
                     if (!fromPlate && a < .999f)
                     {
                         float k = 1 - a;
