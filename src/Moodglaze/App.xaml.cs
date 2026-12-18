@@ -84,7 +84,7 @@ namespace Moodglaze
             {
                 _engine.Settings.FirstRunDone = true;
                 _engine.Save();
-                ShowMenu();
+                ShowMenu(intro: true);
             }
             else if (!quiet) ShowMenu();
         }
@@ -121,7 +121,7 @@ namespace Moodglaze
             ShowMenu();
         }
 
-        void ShowMenu()
+        void ShowMenu(bool intro = false)
         {
             if (_engine == null) return;
             if (_window == null)
@@ -130,7 +130,7 @@ namespace Moodglaze
                 _window.Tucked += () => _lastHidden = DateTime.Now;
                 _window.QuitRequested += Quit;
             }
-            _window.Present();
+            _window.Present(intro);
             Diagnostics.Log("menu shown");
         }
 

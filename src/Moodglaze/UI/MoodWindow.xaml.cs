@@ -48,7 +48,9 @@ namespace Moodglaze.UI
             PreviewKeyDown += (_, e) =>
             {
                 if (e.Key != Key.Escape) return;
-                if (MakerPage.Visibility == Visibility.Visible) ShowMainPage(); else Tuck();
+                if (MakerPage.Visibility == Visibility.Visible || SettingsPage.Visibility == Visibility.Visible) ShowMainPage();
+                else if (IntroPage.Visibility == Visibility.Visible) EndIntro();
+                else Tuck();
                 e.Handled = true;
             };
             SizeChanged += (_, _) => PlaceNearTray();
@@ -69,10 +71,11 @@ namespace Moodglaze.UI
 
         // ------------------------------------------------------------ showing & hiding
 
-        public void Present()
+        public void Present(bool intro = false)
         {
             FollowSystemTheme();
             ShowMainPage();
+            if (intro) ShowIntro();
             Refresh();
             _tucking = false;
             Root.BeginAnimation(OpacityProperty, null);
@@ -437,6 +440,67 @@ namespace Moodglaze.UI
             catch (Exception) { OptStartup.IsChecked = StartWithWindows.IsOn; }
         }
 
+        // ------------------------------------------------------------ the first-run intro
+
+        static readonly (string glyph, string title, string text)[] IntroSlides =
+        {
+            ("\uE790", "Pick a mood", "Each mood changes your wallpaper, light or dark mode, accent colour and taskbar together, in one click."),
+            ("\uE91B", "Make it yours", "Add your own pictures to any mood, or let its scene come alive behind your desktop icons."),
+            ("\uE823", "Waiting in the tray", "Moodglaze lives by the clock. Click its icon whenever the day feels different."),
+        };
+        int _introAt;
+
+        void ShowIntro()
+        {
+            _introAt = 0;
+            MainPage.Visibility = Visibility.Collapsed;
+            IntroPage.Visibility = Visibility.Visible;
+            ShowIntroSlide();
+        }
+
+        void ShowIntroSlide()
+        {
+            var (glyph, title, text) = IntroSlides[_introAt];
+            IntroGlyph.Text = glyph;
+            IntroTitle.Text = title;
+            IntroText.Text = text;
+            bool last = _introAt == IntroSlides.Length - 1;
+            IntroNext.Content = last ? "Pick a mood" : "Next";
+            IntroSkip.Visibility = last ? Visibility.Hidden : Visibility.Visible;
+
+            IntroDots.Children.Clear();
+            for (int i = 0; i < IntroSlides.Length; i++)
+            {
+                var dot = new System.Windows.Shapes.Rectangle
+                {
+                    Width = i == _introAt ? 16 : 6, Height = 6, RadiusX = 3, RadiusY = 3, Margin = new Thickness(3, 0, 3, 0),
+                };
+                dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, i == _introAt ? "MoodAccent" : "TextFaint");
+                IntroDots.Children.Add(dot);
+            }
+
+            IntroSlide.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)));
+            var slide = new TranslateTransform();
+            IntroSlide.RenderTransform = slide;
+            slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(_introAt == 0 ? 0 : 16, 0, TimeSpan.FromMilliseconds(260))
+            { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+        }
+
+        void IntroNext_Click(object sender, RoutedEventArgs e)
+        {
+            if (_introAt < IntroSlides.Length - 1) { _introAt++; ShowIntroSlide(); }
+            else EndIntro();
+        }
+
+        void IntroSkip_Click(object sender, RoutedEventArgs e) => EndIntro();
+
+        void EndIntro()
+        {
+            IntroPage.Visibility = Visibility.Collapsed;
+            MainPage.Visibility = Visibility.Visible;
+            MainPage.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200)));
+        }
+
         // ------------------------------------------------------------ the mood maker
 
         void NewMood_Click(object sender, RoutedEventArgs e) => OpenMaker(null);
@@ -471,6 +535,7 @@ namespace Moodglaze.UI
         {
             MakerPage.Visibility = Visibility.Collapsed;
             SettingsPage.Visibility = Visibility.Collapsed;
+            IntroPage.Visibility = Visibility.Collapsed;
             MainPage.Visibility = Visibility.Visible;
             SetAccent(_engine.Current?.AccentColor ?? DefaultAccent);
         }

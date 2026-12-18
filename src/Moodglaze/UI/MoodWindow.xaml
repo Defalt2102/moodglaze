@@ -299,6 +299,29 @@
             </Grid>
         </StackPanel>
 
+        <!-- ================= first-run intro ================= -->
+        <Grid x:Name="IntroPage" Visibility="Collapsed" Margin="20,18,20,14" MinHeight="300">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <StackPanel x:Name="IntroSlide" VerticalAlignment="Center">
+                <Border Width="64" Height="64" CornerRadius="32" Background="{DynamicResource MoodAccent}" Margin="0,0,0,18">
+                    <TextBlock x:Name="IntroGlyph" Style="{StaticResource Glyph}" FontSize="26" Foreground="{DynamicResource OnAccent}" />
+                </Border>
+                <TextBlock x:Name="IntroTitle" FontFamily="{StaticResource Display}" FontWeight="SemiBold" FontSize="20"
+                           HorizontalAlignment="Center" TextAlignment="Center" />
+                <TextBlock x:Name="IntroText" Style="{StaticResource Caption}" FontSize="13" TextAlignment="Center"
+                           HorizontalAlignment="Center" MaxWidth="320" Margin="0,8,0,0" LineHeight="19" />
+            </StackPanel>
+            <Grid Grid.Row="1" Margin="0,18,0,0">
+                <Button x:Name="IntroSkip" Style="{StaticResource SubtleButton}" Content="Skip" Click="IntroSkip_Click"
+                        HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-9,0,0,0" />
+                <StackPanel x:Name="IntroDots" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <Button x:Name="IntroNext" Style="{StaticResource AccentButton}" Content="Next" Click="IntroNext_Click" HorizontalAlignment="Right" />
+            </Grid>
+        </Grid>
+
         <!-- shown while pictures are dragged over the window -->
         <Border x:Name="DropVeil" Visibility="Collapsed" Background="{DynamicResource Veil}" IsHitTestVisible="False">
             <Grid Margin="16">

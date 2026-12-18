@@ -9,6 +9,8 @@ Windows takes on that mood: wallpaper, light or dark mode, accent colour and tas
 with Windows' transparency effects on so the taskbar and Start show the painting through frosted glass.
 A tick and an outline in the mood's colour mark the mood you're in.
 The flyout follows Windows' light or dark mode, so it changes along with the mood.
+The very first time, the flyout opens by itself with three short slides (pick a mood,
+make it yours, it waits in the tray); nothing changes until you pick a mood.
 
 ## Moods
 
